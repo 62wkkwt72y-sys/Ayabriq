@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AYABRIQ</title>
+<meta name="theme-color" content="#0b1433">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AYABRIQ">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr" hidden>
+  <div class="top">
+    <div class="logo"><img src="icon.svg" alt="" width="34" height="34"><div><b>AYABRIQ</b><small id="who">—</small></div></div>
+    <span class="tag" id="net" hidden></span>
+    <button class="btn2 mini" id="menuBtn" type="button">Compte</button>
+  </div>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+
+<div id="login" class="loginwrap" hidden>
+  <form class="card loginbox" id="loginF" autocomplete="on">
+    <div class="logo big"><img src="icon.svg" alt="" width="52" height="52"><div><b>AYABRIQ</b><small>Gestion de l'usine</small></div></div>
+    <label>Identifiant<input name="ident" type="text" autocomplete="username" autocapitalize="none" required></label>
+    <label>Mot de passe<input name="mdp" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Se connecter</button>
+    <p class="msg" id="loginMsg"></p>
+    <p class="hint">Pas de compte ? Seul l'administrateur peut en créer un.</p>
+  </form>
+</div>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
