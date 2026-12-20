@@ -1,10 +1,10 @@
 # AYABRIQ
 
-Application de gestion de l'usine de briques : production, demandes de pièces, magasin, gazoil, parc, comptes.
+Application de gestion de l'usine de briques : production, demandes de pièces, magasin, gazoil, flotte (tableau, atelier, pneus, échéances), parc, comptes.
 Web + téléphone (installable), fonctionne hors ligne.
 
 ## Contenu
-- `index.html`, `app.js`, `style.css`, `sw.js`, `manifest.json`, icônes : l'application (aucune installation, fichiers statiques).
+- `index.html`, `app.js`, `flotte.js`, `style.css`, `sw.js`, `manifest.json`, icônes : l'application (aucune installation, fichiers statiques).
 - `vendor/supabase.js` : bibliothèque Supabase (copie locale, pour le hors ligne).
 - `supabase/01_schema.sql` … `06_donnees_depart.sql` : la base de données et les droits, à exécuter dans l'ordre.
 - `supabase/functions/comptes/index.ts` : fonction serveur qui crée et gère les comptes (réservée à l'administrateur).

@@ -1,5 +1,5 @@
-const CACHE = 'ayabriq-v1.1.0';
-const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'vendor/supabase.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'ayabriq-v1.2.0';
+const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'flotte.js', 'vendor/supabase.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -29,15 +29,15 @@ function say(el, t, ok) { const m = $(el); if (!m) return; m.textContent = t; m.
 
 /* ---------- rôles ---------- */
 const ROLES = {
-  admin: {l: 'Administrateur', tabs: ['accueil', 'production', 'demandes', 'magasin', 'gazoil', 'parc', 'reglages', 'comptes']},
-  patron: {l: 'Patron', tabs: ['accueil', 'production', 'magasin', 'gazoil', 'parc'], ro: true},
-  bureau: {l: 'Bureau', tabs: ['accueil', 'gazoil', 'magasin', 'parc', 'production', 'reglages']},
+  admin: {l: 'Administrateur', tabs: ['accueil', 'flotte', 'production', 'demandes', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc', 'reglages', 'comptes']},
+  patron: {l: 'Patron', tabs: ['accueil', 'flotte', 'production', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc'], ro: true},
+  bureau: {l: 'Bureau', tabs: ['accueil', 'flotte', 'gazoil', 'atelier', 'pneus', 'echeances', 'magasin', 'parc', 'production', 'reglages']},
   chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'demandes', 'reglages']},
   chef_equipe: {l: "Chef d'équipe", tabs: ['production', 'demandes']},
   pompiste: {l: 'Pompiste', tabs: ['gazoil', 'parc']},
-  magasinier: {l: 'Magasinier', tabs: ['magasin', 'parc']}
+  magasinier: {l: 'Magasinier', tabs: ['magasin', 'atelier', 'pneus', 'parc']}
 };
-const TABN = {accueil: 'Tableau de bord', production: 'Production', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
+const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
 const PROD_LIRE = ['admin', 'bureau', 'patron', 'chef_production', 'chef_equipe'];
 // tables lues selon le rôle (doit suivre les règles du serveur)
 const LIRE = {
@@ -46,6 +46,9 @@ const LIRE = {
   vehicules: ['admin', 'bureau', 'patron', 'pompiste', 'magasinier', 'chef_production'],
   pleins: ['admin', 'bureau', 'patron', 'pompiste'],
   cuve_mouvements: ['admin', 'bureau', 'patron', 'pompiste'],
+  pannes: ['admin', 'bureau', 'patron', 'magasinier'],
+  pneus: ['admin', 'bureau', 'patron', 'magasinier'],
+  documents: ['admin', 'bureau', 'patron'],
   produits: PROD_LIRE, equipes: PROD_LIRE, fours: PROD_LIRE,
   machines: [...PROD_LIRE, 'magasinier'],
   prod_argile: PROD_LIRE, prod_faconnage: PROD_LIRE, prod_sechage: PROD_LIRE, prod_cuisson: PROD_LIRE,
@@ -60,6 +63,7 @@ const ECRIRE = {
   reglages: ['admin', 'bureau', 'chef_production'],
   chauffeurs: ['admin', 'bureau'], vehicules: ['admin', 'bureau'],
   pleins: ['admin', 'bureau', 'pompiste'], cuve_mouvements: ['admin', 'bureau', 'pompiste'],
+  pannes: ['admin', 'bureau', 'magasinier'], pneus: ['admin', 'bureau', 'magasinier'], documents: ['admin', 'bureau'],
   produits: ['admin', 'chef_production'], equipes: ['admin', 'chef_production'], fours: ['admin', 'chef_production'], machines: ['admin', 'chef_production'],
   prod_argile: ['admin', 'chef_production', 'chef_equipe'], prod_faconnage: ['admin', 'chef_production', 'chef_equipe'],
   prod_sechage: ['admin', 'chef_production', 'chef_equipe'], prod_cuisson: ['admin', 'chef_production', 'chef_equipe'],
@@ -69,7 +73,7 @@ const ECRIRE = {
   machine_pieces: ['admin', 'magasinier', 'chef_production'],
   demandes_pieces: ['admin', 'chef_production', 'chef_equipe']
 };
-const DATEES = ['pleins', 'cuve_mouvements', 'prod_argile', 'prod_faconnage', 'prod_sechage', 'prod_cuisson', 'prod_energie', 'prod_arrets', 'demandes_pieces'];
+const DATEES = ['pleins', 'pannes', 'cuve_mouvements', 'prod_argile', 'prod_faconnage', 'prod_sechage', 'prod_cuisson', 'prod_energie', 'prod_arrets', 'demandes_pieces'];
 const peutLire = t => (LIRE[t] || []).includes(S.role);
 const peutEcrire = t => (ECRIRE[t] || []).includes(S.role);
 
@@ -610,8 +614,11 @@ VUES.parc = {
       <label>Chauffeur<select name="chauffeur_id">${opts(actifs('chauffeurs'), c => c.id, c => c.nom, '— Aucun —')}</select></label>
       <label>Compteur actuel<input name="compteur_depart" type="number" min="0" step="1" inputmode="numeric"></label>
       <label>Conso normale (L/100 ou L/h)<input name="conso_norme" type="number" min="0" step="0.1" inputmode="decimal"></label>
+      <label>Essieux<select name="essieux"><option value="2">2 essieux</option><option value="3">3 essieux</option></select></label>
       <label>Fin assurance<input name="fin_assurance" type="date"></label>
       <label>Fin visite technique<input name="fin_visite" type="date"></label>
+      <label>Fin agrément<input name="fin_agrement" type="date"></label>
+      <label>Fin autorisation (zone interdite)<input name="fin_autorisation" type="date"></label>
       <div class="full row"><button class="btn" type="submit">Ajouter</button></div></form><p class="msg" id="vMsg"></p></div>
     <div class="card"><h2>Chauffeurs</h2><div class="scroll" id="chL"></div><h3 style="margin-top:14px">Ajouter un chauffeur</h3><form class="form" id="chF" autocomplete="off"><label>Nom<input name="nom" required></label><label>Téléphone<input name="tel" type="tel" inputmode="tel"></label><label>Permis<input name="permis" placeholder="C, EC…"></label><label>Fin du permis<input name="permis_fin" type="date"></label><div class="full row"><button class="btn2" type="submit">Ajouter</button></div></form><p class="msg" id="chMsg"></p></div></div>` : ''}`;
   },
@@ -623,7 +630,7 @@ VUES.parc = {
       const mat = f.matricule.value.trim().toUpperCase();
       if (!mat) return say('#vMsg', 'Écris le matricule.');
       if (rows('vehicules').some(v => v.matricule === mat)) return say('#vMsg', 'Ce matricule existe déjà.');
-      await ajouter('vehicules', {matricule: mat, type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, compteur_depart: num(f.compteur_depart.value) || 0, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null});
+      await ajouter('vehicules', {matricule: mat, type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, compteur_depart: num(f.compteur_depart.value) || 0, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null, fin_agrement: f.fin_agrement.value || null, fin_autorisation: f.fin_autorisation.value || null, essieux: +f.essieux.value || 2});
       render(true); requestAnimationFrame(() => say('#vMsg', mat + ' ajouté.', 1));
     };
     const c = $('#chF');
@@ -641,7 +648,7 @@ VUES.parc = {
     const V = actifs('vehicules').filter(v => !q || [v.matricule, v.marque, nomDe('chauffeurs', v.chauffeur_id)].join(' ').toLowerCase().includes(q));
     const t = today(), dt = d => { if (!d) return '<span class="tag g">—</span>'; const j = Math.round((new Date(d) - new Date(t)) / 864e5); return `<span class="tag ${j < 0 ? 'r' : j <= 7 ? 'o' : 't'}">${dmy(d)}</span>`; };
     const el = $('#vL');
-    if (el) el.innerHTML = `<table class="stack"><thead><tr><th>Matricule</th><th>Type</th><th>Chauffeur</th><th class="n">Compteur</th><th>Assurance</th><th>Visite</th><th></th></tr></thead><tbody>${V.map(v => { const arr = PB[v.id] || [], last = arr[arr.length - 1]; return `<tr><td><b>${esc(v.matricule)}</b>${v._attente ? ' <span class="tag o">en attente</span>' : ''}${v.marque ? '<br><small style="color:var(--mut)">' + esc(v.marque) + '</small>' : ''}</td><td>${esc(VTYPES[v.type] || v.type)}</td><td>${esc(nomDe('chauffeurs', v.chauffeur_id))}</td><td class="n">${fmt(Math.max(v.compteur_depart || 0, last?.compteur || 0))} ${unite(v)}</td><td>${dt(v.fin_assurance)}</td><td>${dt(v.fin_visite)}</td><td>${peutEcrire('vehicules') ? `<button class="btn2 mini" type="button" data-vedit="${esc(v.id)}">Modifier</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Aucun véhicule.</td></tr>'}</tbody></table>`;
+    if (el) el.innerHTML = `<table class="stack"><thead><tr><th>Matricule</th><th>Type</th><th>Chauffeur</th><th class="n">Compteur</th><th>Assurance</th><th>Visite</th><th></th></tr></thead><tbody>${V.map(v => { const arr = PB[v.id] || [], last = arr[arr.length - 1]; return `<tr><td><a href="#" data-fiche="${esc(v.id)}" style="color:var(--ink);font-weight:700">${esc(v.matricule)}</a>${v._attente ? ' <span class="tag o">en attente</span>' : ''}${v.marque ? '<br><small style="color:var(--mut)">' + esc(v.marque) + '</small>' : ''}</td><td>${esc(VTYPES[v.type] || v.type)}</td><td>${esc(nomDe('chauffeurs', v.chauffeur_id))}</td><td class="n">${fmt(Math.max(v.compteur_depart || 0, last?.compteur || 0))} ${unite(v)}</td><td>${dt(v.fin_assurance)}</td><td>${dt(v.fin_visite)}</td><td>${peutEcrire('vehicules') ? `<button class="btn2 mini" type="button" data-vedit="${esc(v.id)}">Modifier</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Aucun véhicule.</td></tr>'}</tbody></table>`;
     const ch = $('#chL');
     if (ch) ch.innerHTML = `<table class="stack"><thead><tr><th>Nom</th><th>Téléphone</th><th>Permis</th><th>Fin permis</th></tr></thead><tbody>${actifs('chauffeurs').map(c => `<tr><td><b>${esc(c.nom)}</b></td><td>${esc(c.tel)}</td><td>${esc(c.permis)}</td><td>${dt(c.permis_fin)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Aucun chauffeur.</td></tr>'}</tbody></table>`;
   }
@@ -656,9 +663,13 @@ document.addEventListener('click', e => {
     <label>Conso normale<input name="conso_norme" type="number" step="0.1" value="${esc(v.conso_norme ?? '')}"></label>
     <label>Fin assurance<input name="fin_assurance" type="date" value="${esc(v.fin_assurance || '')}"></label>
     <label>Fin visite<input name="fin_visite" type="date" value="${esc(v.fin_visite || '')}"></label>
+    <label>Fin agrément<input name="fin_agrement" type="date" value="${esc(v.fin_agrement || '')}"></label>
+    <label>Fin autorisation<input name="fin_autorisation" type="date" value="${esc(v.fin_autorisation || '')}"></label>
+    <label>Essieux<select name="essieux"><option value="2">2 essieux</option><option value="3">3 essieux</option></select></label>
+    <label>Compteur de départ<input name="compteur_depart" type="number" min="0" step="1" value="${esc(v.compteur_depart ?? '')}"></label>
     <div class="full row"><button class="btn" type="submit">Enregistrer</button><button class="btn2" type="button" data-fermer>Fermer</button><button class="btnr" type="button" id="veOff">Retirer du parc</button></div></form><p class="msg" id="veMsg"></p>`);
-  const f = $('#veF'); f.type.value = v.type; f.chauffeur_id.value = v.chauffeur_id || '';
-  f.onsubmit = async ev => { ev.preventDefault(); await modifier('vehicules', v.id, {type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null}); fermer(); };
+  const f = $('#veF'); f.type.value = v.type; f.chauffeur_id.value = v.chauffeur_id || ''; f.essieux.value = String(v.essieux || 2);
+  f.onsubmit = async ev => { ev.preventDefault(); await modifier('vehicules', v.id, {type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null, fin_agrement: f.fin_agrement.value || null, fin_autorisation: f.fin_autorisation.value || null, essieux: +f.essieux.value || 2, compteur_depart: num(f.compteur_depart.value) || 0}); fermer(); };
   $('#veOff').onclick = async ev => { const x = ev.target; if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = 'Confirmer le retrait ?'; return; } await modifier('vehicules', v.id, {actif: false}); fermer(); };
 });
 

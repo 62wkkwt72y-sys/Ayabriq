@@ -68,3 +68,4 @@ dialog::backdrop{background:#0008}
   table.stack td:empty{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.alerts li[role=button],[data-fiche]{cursor:pointer}
