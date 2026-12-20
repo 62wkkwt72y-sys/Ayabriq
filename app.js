@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.0.1';
+const VERSION = '1.1.0';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -29,15 +29,15 @@ function say(el, t, ok) { const m = $(el); if (!m) return; m.textContent = t; m.
 
 /* ---------- rôles ---------- */
 const ROLES = {
-  admin: {l: 'Administrateur', tabs: ['accueil', 'production', 'gazoil', 'parc', 'reglages', 'comptes']},
-  patron: {l: 'Patron', tabs: ['accueil', 'production', 'gazoil', 'parc'], ro: true},
-  bureau: {l: 'Bureau', tabs: ['accueil', 'gazoil', 'parc', 'production', 'reglages']},
-  chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'reglages']},
-  chef_equipe: {l: "Chef d'équipe", tabs: ['production']},
+  admin: {l: 'Administrateur', tabs: ['accueil', 'production', 'demandes', 'magasin', 'gazoil', 'parc', 'reglages', 'comptes']},
+  patron: {l: 'Patron', tabs: ['accueil', 'production', 'magasin', 'gazoil', 'parc'], ro: true},
+  bureau: {l: 'Bureau', tabs: ['accueil', 'gazoil', 'magasin', 'parc', 'production', 'reglages']},
+  chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'demandes', 'reglages']},
+  chef_equipe: {l: "Chef d'équipe", tabs: ['production', 'demandes']},
   pompiste: {l: 'Pompiste', tabs: ['gazoil', 'parc']},
-  magasinier: {l: 'Magasinier', tabs: ['parc']}
+  magasinier: {l: 'Magasinier', tabs: ['magasin', 'parc']}
 };
-const TABN = {accueil: 'Tableau de bord', production: 'Production', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
+const TABN = {accueil: 'Tableau de bord', production: 'Production', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
 const PROD_LIRE = ['admin', 'bureau', 'patron', 'chef_production', 'chef_equipe'];
 // tables lues selon le rôle (doit suivre les règles du serveur)
 const LIRE = {
@@ -50,7 +50,11 @@ const LIRE = {
   machines: [...PROD_LIRE, 'magasinier'],
   prod_argile: PROD_LIRE, prod_faconnage: PROD_LIRE, prod_sechage: PROD_LIRE, prod_cuisson: PROD_LIRE,
   prod_energie: PROD_LIRE, prod_arrets: PROD_LIRE,
-  prod_stock: ['admin', 'bureau', 'patron', 'chef_production']
+  prod_stock: ['admin', 'bureau', 'patron', 'chef_production'],
+  pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
+  machine_pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
+  stock_mouvements: ['admin', 'bureau', 'patron', 'magasinier'],
+  demandes_pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe']
 };
 const ECRIRE = {
   reglages: ['admin', 'bureau', 'chef_production'],
@@ -60,9 +64,12 @@ const ECRIRE = {
   prod_argile: ['admin', 'chef_production', 'chef_equipe'], prod_faconnage: ['admin', 'chef_production', 'chef_equipe'],
   prod_sechage: ['admin', 'chef_production', 'chef_equipe'], prod_cuisson: ['admin', 'chef_production', 'chef_equipe'],
   prod_energie: ['admin', 'chef_production', 'chef_equipe'], prod_arrets: ['admin', 'chef_production', 'chef_equipe'],
-  prod_stock: ['admin', 'chef_production']
+  prod_stock: ['admin', 'chef_production'],
+  pieces: ['admin', 'bureau', 'magasinier'], stock_mouvements: ['admin', 'bureau', 'magasinier'],
+  machine_pieces: ['admin', 'magasinier', 'chef_production'],
+  demandes_pieces: ['admin', 'chef_production', 'chef_equipe']
 };
-const DATEES = ['pleins', 'cuve_mouvements', 'prod_argile', 'prod_faconnage', 'prod_sechage', 'prod_cuisson', 'prod_energie', 'prod_arrets', 'prod_stock'];
+const DATEES = ['pleins', 'cuve_mouvements', 'prod_argile', 'prod_faconnage', 'prod_sechage', 'prod_cuisson', 'prod_energie', 'prod_arrets', 'demandes_pieces'];
 const peutLire = t => (LIRE[t] || []).includes(S.role);
 const peutEcrire = t => (ECRIRE[t] || []).includes(S.role);
 
@@ -86,6 +93,7 @@ function rows(t) {
   for (const o of S.ops) {
     if (o.t !== t) continue;
     if (o.op === 'insert') m.set(o.row.id, {...o.row, _attente: 1});
+    else if (o.op === 'delete') m.delete(o.id);
     else if (m.has(o.id)) m.set(o.id, {...m.get(o.id), ...o.patch, _attente: 1});
   }
   return VC[t] = [...m.values()].filter(r => !r.supprime);
@@ -107,6 +115,11 @@ async function modifier(t, id, patch) {
   S.ops.push({op: 'update', t, id, patch, le: Date.now()});
   await apresEcriture();
 }
+async function effacer(t, id) {
+  const qi = S.ops.findIndex(o => o.op === 'insert' && o.row.id === id);
+  if (qi >= 0) S.ops.splice(qi, 1); else S.ops.push({op: 'delete', t, id, le: Date.now()});
+  await apresEcriture();
+}
 async function apresEcriture() { VC = {}; await KV.set('ops', S.ops); render(); flush(); }
 const estReseau = e => !e || !e.code || /fetch|network|timeout|Load failed/i.test(e.message || '');
 let flushing = false;
@@ -118,7 +131,7 @@ async function flush() {
       const o = S.ops[0];
       let r;
       try {
-        r = o.op === 'insert' ? await sb.from(o.t).insert(o.row) : await sb.from(o.t).update(o.patch).eq('id', o.id);
+        r = o.op === 'insert' ? await sb.from(o.t).insert(o.row) : o.op === 'delete' ? await sb.from(o.t).delete().eq('id', o.id) : await sb.from(o.t).update(o.patch).eq('id', o.id);
       } catch (e) { r = {error: {message: String(e?.message || e)}}; }
       if (r.error) {
         if (o.op === 'insert' && r.error.code === '23505' && /pkey/.test(r.error.message || '')) { /* déjà envoyé */ }
@@ -128,13 +141,16 @@ async function flush() {
         // reflète tout de suite dans les données serveur
         const arr = S.d[o.t] || (S.d[o.t] = []);
         if (o.op === 'insert') { if (!arr.some(x => x.id === o.row.id)) arr.push({...o.row, saisi_par: S.user.id, saisi_le: new Date().toISOString()}); }
+        else if (o.op === 'delete') { const i = arr.findIndex(x => x.id === o.id); if (i >= 0) arr.splice(i, 1); }
         else { const i = arr.findIndex(x => x.id === o.id); if (i >= 0) arr[i] = {...arr[i], ...o.patch}; }
+        if (o.t === 'demandes_pieces' && o.op === 'update') aRecharger = true;
       }
       S.ops.shift();
       await KV.set('ops', S.ops);
     }
-  } finally { flushing = false; VC = {}; await KV.set('cache', S.d); netUI(); render(); }
+  } finally { flushing = false; VC = {}; await KV.set('cache', S.d); netUI(); render(); if (aRecharger) { aRecharger = false; setTimeout(synchroniser, 500); } }
 }
+let aRecharger = false;
 
 /* ---------- chargement depuis le serveur ---------- */
 async function tirer(t) {
@@ -305,6 +321,7 @@ function statsPeriode(pref) {
   const bonnes = def - cuiC;
   return {fac, facC, sechC, enf, def, cuiC, bonnes, coke, grig, argT, argV, arretMin, parMachine, casseTot, tauxCasse: fac + 0 > 0 ? casseTot / (fac + facC) : null, cokeParMille: bonnes > 0 ? coke / bonnes * 1000 : null};
 }
+const machineOpts = (vide = '— Choisir —') => `<option value="">${esc(vide)}</option>` + [...new Set(actifs('machines').map(m => m.etape || 'Autre'))].map(e => `<optgroup label="${esc(e)}">${actifs('machines').filter(m => (m.etape || 'Autre') === e).map(m => `<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</optgroup>`).join('');
 const duree = m => m >= 60 ? Math.floor(m / 60) + ' h ' + pad(Math.round(m % 60)) : Math.round(m) + ' min';
 
 /* =====================================================================
@@ -740,6 +757,191 @@ document.addEventListener('click', e => {
   f.onsubmit = async ev => { ev.preventDefault(); try { await fn({action: 'modifier', id: a.id, nom: f.nom.value.trim(), ...(moi ? {} : {role: f.role.value, actif: f.actif.checked}), equipe_id: f.equipe_id.value || null}); fermer(); chargerComptes(); } catch (er) { say('#ceMsg', er.message); } };
   const p = $('#cpF');
   p.onsubmit = async ev => { ev.preventDefault(); try { await fn({action: 'mot_de_passe', id: a.id, mot_de_passe: p.mdp.value}); p.reset(); say('#ceMsg', 'Mot de passe changé.', 1); } catch (er) { say('#ceMsg', er.message); } };
+});
+
+/* ---------- Magasin : pièces de rechange ---------- */
+const PCAT = ['Roulement', 'Courroie', 'Chaîne / pignon', 'Filtre', 'Huile / graisse', 'Électricité', 'Moteur / réducteur', 'Hydraulique', 'Usure (filière, couteau, fil…)', 'Visserie', 'Outillage', 'Autre'];
+const PUNIT = ['pièce', 'litre', 'kg', 'mètre', 'jeu', 'boîte'];
+const MVT = {entree: 'Entrée', sortie: 'Sortie', retour: 'Retour', inventaire: 'Inventaire'};
+const STATUT = {en_attente: ['o', 'En attente'], livree: ['t', 'Livrée'], refusee: ['r', 'Refusée'], annulee: ['g', 'Annulée']};
+const pieceNom = id => { const p = byId('pieces', id); return p ? p.nom + (p.reference ? ' (' + p.reference + ')' : '') : '?'; };
+function stockPieces() {
+  const R = {};
+  for (const p of rows('pieces')) R[p.id] = {q: 0, cmup: num(p.prix) || 0};
+  const mv = rows('stock_mouvements').slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.saisi_le || '').localeCompare(String(b.saisi_le || '')));
+  for (const x of mv) {
+    const r = R[x.piece_id] ??= {q: 0, cmup: 0}, q = num(x.quantite) || 0;
+    if (x.type === 'entree') { const pr = num(x.prix_unitaire); if (pr != null) r.cmup = r.q > 0 ? (r.q * r.cmup + q * pr) / (r.q + q) : pr; r.q += q; }
+    else if (x.type === 'retour') r.q += q;
+    else if (x.type === 'sortie') r.q -= q;
+    else if (x.type === 'inventaire') r.q = q;
+  }
+  return R;
+}
+const piecesMachine = mid => rows('machine_pieces').filter(l => l.machine_id === mid);
+const urgOrd = {'Machine arrêtée': 0, 'Urgente': 1, 'Normale': 2};
+const tagUrg = u => `<span class="tag ${u === 'Machine arrêtée' ? 'r' : u === 'Urgente' ? 'o' : 'g'}">${esc(u)}</span>`;
+const quand = s => s ? dmy(s.slice(0, 10)) + ' ' + hm(s) : '';
+
+VUES.magasin = {
+  html() {
+    const ecr = peutEcrire('stock_mouvements'), traite = ['admin', 'magasinier'].includes(S.role);
+    return `<div class="kpis" id="mK"></div>
+    ${peutLire('demandes_pieces') ? `<div class="card"><h2>Demandes de pièces ${traite ? 'à traiter' : 'en attente'}</h2><div class="scroll" id="mD"></div></div>` : ''}
+    <div class="grid2">
+      ${ecr ? `<div class="card"><h2>Mouvement de stock</h2><form class="form" id="mF" autocomplete="off">
+        <label>Mouvement<select name="type"><option value="entree">Entrée (achat reçu)</option><option value="sortie">Sortie (pièce donnée)</option><option value="retour">Retour au magasin</option><option value="inventaire">Inventaire (quantité comptée)</option></select></label>
+        <label class="full">Article<select name="piece_id" required>${opts(actifs('pieces'), p => p.id, p => p.nom + (p.reference ? ' (' + p.reference + ')' : ''))}</select></label>
+        <label>Quantité<input name="quantite" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+        <label>Date<input name="date" type="date" required value="${today()}"></label>
+        <label data-m="entree">Prix unitaire (DH)<input name="prix_unitaire" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        <label data-m="entree">Fournisseur<input name="fournisseur" list="fourL"></label>
+        <label data-m="entree">N° facture / BL<input name="bon"></label>
+        <label data-m="sortie retour" class="full">Machine<select name="machine_id">${machineOpts('— Aucune machine —')}</select></label>
+        <label data-m="sortie retour" class="full">Véhicule<select name="vehicule_id">${opts(actifs('vehicules'), v => v.id, v => v.matricule, '— Aucun véhicule —')}</select></label>
+        <label data-m="sortie retour inventaire" class="full">Motif / remarque<input name="motif"></label>
+        <p class="full hint" id="mPrev">Choisis un article pour voir son stock.</p>
+        <div class="full row"><button class="btn" type="submit">Enregistrer</button></div></form><p class="msg" id="mMsg"></p>
+        <datalist id="fourL">${[...new Set(rows('stock_mouvements').map(x => x.fournisseur).filter(Boolean))].sort().map(f => `<option value="${esc(f)}">`).join('')}</datalist></div>` : ''}
+      <div class="card"><h2>Pièces par machine</h2><select id="pmM" aria-label="Machine">${machineOpts('— Choisis une machine —')}</select><div class="scroll" id="pmL" style="margin-top:10px"></div></div>
+    </div>
+    <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0 auto 0 0">Articles</h2><input type="search" id="aS" placeholder="Chercher un article" style="max-width:240px">${ecr ? '<button class="btn2 mini" type="button" id="artAdd">Nouvel article</button>' : ''}</div><div class="scroll" id="artL"></div></div>
+    <div class="card"><h2>Derniers mouvements</h2><div class="scroll" id="mvL"></div></div>`;
+  },
+  lier() {
+    $('#aS').oninput = () => majListes();
+    $('#pmM').onchange = () => majListes();
+    const a = $('#artAdd'); if (a) a.onclick = () => ficheArticle(null);
+    const f = $('#mF'); if (!f) return;
+    const mode = () => { $$('#mF [data-m]').forEach(el => el.hidden = !el.dataset.m.split(' ').includes(f.type.value)); prev(); };
+    const prev = () => { const p = byId('pieces', f.piece_id.value), r = p ? stockPieces()[p.id] || {q: 0, cmup: 0} : null; $('#mPrev').innerHTML = p ? `Stock : <b>${fmt(r.q, 2)} ${esc(p.unite || '')}</b> · prix moyen <b>${fmt(r.cmup, 2)} DH</b>${p.emplacement ? ' · ' + esc(p.emplacement) : ''}` : 'Choisis un article pour voir son stock.'; };
+    f.type.onchange = mode; f.piece_id.onchange = prev; mode();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const t = f.type.value, p = byId('pieces', f.piece_id.value), q = num(f.quantite.value);
+      if (!p) return say('#mMsg', "Choisis l'article.");
+      if (q == null || q < 0 || (t !== 'inventaire' && q === 0)) return say('#mMsg', 'Indique la quantité.');
+      const R = stockPieces()[p.id] || {q: 0, cmup: 0};
+      if (t === 'entree' && num(f.prix_unitaire.value) == null) return say('#mMsg', 'Indique le prix unitaire.');
+      if (t === 'sortie' && q > R.q + 1e-9 && !confirm(`Le stock n'est que de ${fmt(R.q, 2)}. Enregistrer quand même ?`)) return;
+      const row = {type: t, piece_id: p.id, quantite: q, date: f.date.value};
+      if (t === 'entree') Object.assign(row, {prix_unitaire: num(f.prix_unitaire.value), fournisseur: f.fournisseur.value.trim() || null, bon: f.bon.value.trim() || null});
+      if (t === 'sortie' || t === 'retour') Object.assign(row, {machine_id: f.machine_id.value || null, vehicule_id: f.vehicule_id.value || null, cout: t === 'sortie' ? Math.round(q * R.cmup * 100) / 100 : null});
+      if (t !== 'entree') row.motif = f.motif.value.trim() || null;
+      await ajouter('stock_mouvements', row);
+      const keep = {type: t, date: f.date.value};
+      render(true); requestAnimationFrame(() => { const g = $('#mF'); if (!g) return; g.type.value = keep.type; g.date.value = keep.date; g.type.dispatchEvent(new Event('change')); say('#mMsg', `${MVT[t]} enregistrée : ${p.nom} × ${fmt(q, 2)}.`, 1); });
+    };
+  },
+  listes() {
+    const R = stockPieces(), P = actifs('pieces'), traite = ['admin', 'magasinier'].includes(S.role);
+    const val = P.reduce((a, p) => a + Math.max(0, R[p.id]?.q || 0) * (R[p.id]?.cmup || 0), 0);
+    const bas = P.filter(p => num(p.stock_min) != null && (R[p.id]?.q || 0) <= num(p.stock_min));
+    const att = rows('demandes_pieces').filter(d => d.statut === 'en_attente');
+    const mk = $('#mK'); if (mk) mk.innerHTML = kpi(att.length ? 'r' : 't', 'Demandes en attente', fmt(att.length), att.filter(d => d.urgence === 'Machine arrêtée').length + ' machine(s) arrêtée(s)') + kpi('', 'Articles', fmt(P.length)) + kpi('t', 'Valeur du stock', fmt(val) + ' DH') + kpi(bas.length ? 'y' : '', 'À commander', fmt(bas.length), 'sous le minimum');
+    const md = $('#mD');
+    if (md) {
+      const L = att.sort((a, b) => (urgOrd[a.urgence] ?? 9) - (urgOrd[b.urgence] ?? 9) || String(a.saisi_le).localeCompare(String(b.saisi_le)));
+      md.innerHTML = `<table class="stack"><thead><tr><th>Demandé le</th><th>Par</th><th>Machine</th><th>Pièce</th><th class="n">Qté</th><th>Motif</th><th>Urgence</th><th></th></tr></thead><tbody>${L.map(d => { const st = d.piece_id ? R[d.piece_id]?.q ?? 0 : null; return `<tr><td>${quand(d.saisi_le)}${d._attente ? ' <span class="tag o">envoi…</span>' : ''}</td><td>${esc(d.demandeur_nom || '')}${d.equipe_id ? '<br><small style="color:var(--mut)">' + esc(nomDe('equipes', d.equipe_id)) + '</small>' : ''}</td><td><b>${esc(nomDe('machines', d.machine_id))}</b></td><td>${d.piece_id ? esc(pieceNom(d.piece_id)) + `<br><small style="color:${st < d.quantite ? '#ff8a73' : 'var(--mut)'}">stock ${fmt(st, 2)}</small>` : '<span class="tag o">Hors catalogue</span> ' + esc(d.piece_libre)}</td><td class="n">${fmt(d.quantite, 2)}</td><td>${esc(d.motif)} · ${esc(d.description)}</td><td>${tagUrg(d.urgence)}</td><td>${traite && !d._attente ? `<div class="row" style="gap:6px"><button class="btn mini" type="button" data-livrer="${esc(d.id)}">Livrer</button><button class="btn2 mini" type="button" data-refuser="${esc(d.id)}">Refuser</button></div>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="empty">Aucune demande en attente.</td></tr>'}</tbody></table>`;
+    }
+    const q = ($('#aS')?.value || '').trim().toLowerCase(), ecr = peutEcrire('pieces');
+    const al = $('#artL');
+    if (al) al.innerHTML = `<table class="stack"><thead><tr><th>Article</th><th>Catégorie</th><th class="n">Stock</th><th class="n">Minimum</th><th>Emplacement</th><th class="n">Prix moyen</th><th>Machines</th><th></th></tr></thead><tbody>${P.filter(p => !q || [p.nom, p.reference, p.categorie, p.emplacement].join(' ').toLowerCase().includes(q)).map(p => { const r = R[p.id] || {q: 0, cmup: 0}, mn = num(p.stock_min), ms = rows('machine_pieces').filter(l => l.piece_id === p.id).map(l => nomDe('machines', l.machine_id)).filter(Boolean); return `<tr><td><b>${esc(p.nom)}</b>${p.reference ? '<br><small style="color:var(--mut)">' + esc(p.reference) + '</small>' : ''}</td><td>${esc(p.categorie)}</td><td class="n"><span class="tag ${r.q <= 0 ? 'r' : mn != null && r.q <= mn ? 'o' : 't'}">${fmt(r.q, 2)} ${esc(p.unite || '')}</span></td><td class="n">${mn != null ? fmt(mn) : '—'}</td><td>${esc(p.emplacement)}</td><td class="n">${fmt(r.cmup, 2)}</td><td>${esc(ms.join(', '))}</td><td>${ecr ? `<button class="btn2 mini" type="button" data-art="${esc(p.id)}">Modifier</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="8" class="empty">${P.length ? 'Aucun résultat.' : 'Aucun article. Crée-les avec « Nouvel article ».'}</td></tr>`}</tbody></table>`;
+    const pm = $('#pmL'), mid = $('#pmM')?.value;
+    if (pm) {
+      const L = mid ? piecesMachine(mid) : [], edit = peutEcrire('machine_pieces');
+      pm.innerHTML = !mid ? '<p class="empty">Choisis une machine pour voir ses pièces de rechange.</p>' : `<table class="stack"><thead><tr><th>Pièce</th><th class="n">Qté montée</th><th class="n">Stock</th><th></th></tr></thead><tbody>${L.map(l => { const r = R[l.piece_id] || {q: 0}; return `<tr><td>${esc(pieceNom(l.piece_id))}${l.remarque ? '<br><small style="color:var(--mut)">' + esc(l.remarque) + '</small>' : ''}</td><td class="n">${fmt(l.quantite, 2)}</td><td class="n"><span class="tag ${r.q <= 0 ? 'r' : 't'}">${fmt(r.q, 2)}</span></td><td>${edit ? `<button class="btn2 mini" type="button" data-pmdel="${esc(l.id)}">Retirer</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">Aucune pièce liée à cette machine.</td></tr>'}</tbody></table>${edit ? `<div class="row" style="margin-top:10px"><select id="pmP" style="flex:2;min-width:180px" aria-label="Pièce">${opts(actifs('pieces').filter(p => !L.some(l => l.piece_id === p.id)), p => p.id, p => p.nom + (p.reference ? ' (' + p.reference + ')' : ''), '— Ajouter une pièce —')}</select><input id="pmQ" type="number" min="0" step="1" value="1" style="max-width:90px" aria-label="Quantité montée"><button class="btn2 mini" type="button" id="pmAdd">Ajouter</button></div>` : ''}`;
+      const add = $('#pmAdd'); if (add) add.onclick = async () => { const pid = $('#pmP').value; if (!pid) return; await ajouter('machine_pieces', {machine_id: mid, piece_id: pid, quantite: num($('#pmQ').value) || 1}); };
+    }
+    const mv = $('#mvL');
+    if (mv) mv.innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Type</th><th>Article</th><th class="n">Quantité</th><th>Machine / fournisseur</th><th>Motif / bon</th><th></th></tr></thead><tbody>${rows('stock_mouvements').slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.saisi_le || '').localeCompare(String(a.saisi_le || ''))).slice(0, 60).map(x => `<tr><td>${dmy(x.date)}${x._attente ? ' <span class="tag o">en attente</span>' : ''}</td><td><span class="tag ${x.type === 'sortie' ? 'o' : x.type === 'inventaire' ? 'y' : 't'}">${MVT[x.type]}</span>${x.demande_id ? ' <span class="tag g">demande</span>' : ''}</td><td>${esc(pieceNom(x.piece_id))}</td><td class="n">${x.type === 'sortie' ? '−' : x.type === 'inventaire' ? '=' : '+'} ${fmt(x.quantite, 2)}</td><td>${esc(x.machine_id ? nomDe('machines', x.machine_id) : x.vehicule_id ? nomDe('vehicules', x.vehicule_id, 'matricule') : x.fournisseur || '')}</td><td>${esc(x.bon || x.motif || '')}</td><td>${x.demande_id ? '' : btnSuppr('stock_mouvements', x)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun mouvement.</td></tr>'}</tbody></table>`;
+  }
+};
+document.addEventListener('click', async e => {
+  const d = e.target.closest('[data-pmdel]'); if (d) { await effacer('machine_pieces', d.dataset.pmdel); return; }
+  const a = e.target.closest('[data-art]'); if (a) { ficheArticle(byId('pieces', a.dataset.art)); return; }
+  const l = e.target.closest('[data-livrer],[data-refuser]'); if (!l) return;
+  const id = l.dataset.livrer || l.dataset.refuser, dm = byId('demandes_pieces', id); if (!dm) return;
+  const liv = !!l.dataset.livrer, st = dm.piece_id ? (stockPieces()[dm.piece_id]?.q ?? 0) : null;
+  ouvrir(`<h2>${liv ? 'Livrer' : 'Refuser'} la demande</h2><p class="hint"><b>${esc(nomDe('machines', dm.machine_id))}</b> · ${esc(dm.piece_id ? pieceNom(dm.piece_id) : dm.piece_libre)} × ${fmt(dm.quantite, 2)}<br>Demandé par ${esc(dm.demandeur_nom || '')} le ${quand(dm.saisi_le)} · ${esc(dm.motif)} : ${esc(dm.description)}</p>
+  <form class="form" id="trF">${liv ? `<label>Quantité livrée<input name="q" type="number" min="0.01" step="0.01" value="${esc(dm.quantite)}" required></label>${st != null ? `<p class="hint">Stock actuel : <b>${fmt(st, 2)}</b>. La sortie de stock est enregistrée automatiquement au nom de la machine.</p>` : '<p class="hint">Pièce hors catalogue : aucune sortie de stock automatique.</p>'}` : ''}<label class="full">${liv ? 'Remarque (facultatif)' : 'Raison du refus'}<input name="r" ${liv ? '' : 'required'}></label><div class="full row"><button class="${liv ? 'btn' : 'btnr'}" type="submit">${liv ? 'Confirmer la livraison' : 'Refuser'}</button><button class="btn2" type="button" data-fermer>Fermer</button></div></form>`);
+  $('#trF').onsubmit = async ev => { ev.preventDefault(); const f = ev.target; await modifier('demandes_pieces', dm.id, liv ? {statut: 'livree', quantite_livree: num(f.q.value), reponse: f.r.value.trim() || null} : {statut: 'refusee', reponse: f.r.value.trim()}); fermer(); };
+});
+function ficheArticle(p) {
+  ouvrir(`<h2>${p ? 'Modifier : ' + esc(p.nom) : 'Nouvel article'}</h2><form class="form" id="arF" autocomplete="off">
+    <label>Nom<input name="nom" required value="${esc(p?.nom || '')}"></label>
+    <label>Référence<input name="reference" value="${esc(p?.reference || '')}"></label>
+    <label>Catégorie<select name="categorie">${PCAT.map(c => `<option${p?.categorie === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label>Unité<select name="unite">${PUNIT.map(c => `<option${p?.unite === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+    <label>Stock minimum (alerte)<input name="stock_min" type="number" min="0" step="1" value="${esc(p?.stock_min ?? '')}"></label>
+    <label>Emplacement<input name="emplacement" value="${esc(p?.emplacement || '')}" placeholder="Rayon, étagère…"></label>
+    <label>Prix d'achat (DH)<input name="prix" type="number" min="0" step="0.01" value="${esc(p?.prix ?? '')}"></label>
+    ${p ? '' : `<label>Quantité en stock aujourd'hui<input name="depart" type="number" min="0" step="0.01" placeholder="0"></label>`}
+    <div class="full row"><button class="btn" type="submit">Enregistrer</button><button class="btn2" type="button" data-fermer>Fermer</button>${p ? '<button class="btnr" type="button" id="arOff">Retirer</button>' : ''}</div></form><p class="msg" id="arMsg"></p>`);
+  const f = $('#arF');
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const ref = f.reference.value.trim().toUpperCase() || null, nom = f.nom.value.trim().replace(/\s+/g, ' ');
+    if (ref && rows('pieces').some(x => x.id !== p?.id && (x.reference || '').toUpperCase() === ref)) return say('#arMsg', 'Cette référence existe déjà.');
+    const d = {nom, reference: ref, categorie: f.categorie.value, unite: f.unite.value, stock_min: num(f.stock_min.value), emplacement: f.emplacement.value.trim() || null, prix: num(f.prix.value)};
+    if (p) await modifier('pieces', p.id, d);
+    else { const r = await ajouter('pieces', d); const q = num(f.depart.value); if (q) await ajouter('stock_mouvements', {type: 'inventaire', piece_id: r.id, quantite: q, date: today(), motif: 'Stock de départ'}); }
+    fermer();
+  };
+  const off = $('#arOff'); if (off) off.onclick = async ev => { const x = ev.target; if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = 'Confirmer ?'; return; } await modifier('pieces', p.id, {actif: false}); fermer(); };
+}
+
+/* ---------- Demandes de pièces (chef d'équipe / production) ---------- */
+VUES.demandes = {
+  html() {
+    const ecr = peutEcrire('demandes_pieces');
+    if (S.role === 'chef_equipe' && !S.profil.equipe_id) return '<p class="hint"><b>Aucune équipe n’est liée à ton compte.</b> Demande à l’administrateur de te mettre dans une équipe.</p>';
+    return `<div class="grid2">${ecr ? `<div class="card"><h2>Nouvelle demande de pièce</h2>
+      <p class="hint" style="margin-bottom:12px">La demande est enregistrée avec ton nom, la date et l'heure. Le magasinier la livre ou la refuse, et sa réponse est enregistrée aussi.</p>
+      <form class="form" id="dF" autocomplete="off">
+        <label class="full">Machine<select name="machine_id" required>${machineOpts()}</select></label>
+        <label class="full">Pièce<select name="piece_id"><option value="">— Choisis d'abord la machine —</option></select></label>
+        <label class="full" id="dLib" hidden>Pièce (hors catalogue)<input name="piece_libre" placeholder="Nom et référence de la pièce"></label>
+        <label>Quantité<input name="quantite" type="number" min="0.01" step="0.01" value="1" required></label>
+        <label>Motif<select name="motif"><option>Panne</option><option>Usure</option><option>Entretien</option><option>Casse</option><option>Autre</option></select></label>
+        <label>Urgence<select name="urgence"><option>Normale</option><option>Urgente</option><option>Machine arrêtée</option></select></label>
+        <label>Équipe<select name="equipe_id">${equipeOpts()}</select></label>
+        <label class="full">Ce qui s'est passé<textarea name="description" rows="2" required placeholder="Ex : roulement du moteur cassé, la machine fait du bruit"></textarea></label>
+        <div class="full row"><button class="btn" type="submit">Envoyer au magasin</button></div></form><p class="msg" id="dMsg"></p></div>` : ''}
+      <div class="card"><h2>${S.role === 'chef_equipe' ? 'Mes demandes' : 'Demandes'}</h2><div class="scroll" id="dL"></div></div></div>`;
+  },
+  lier() {
+    const f = $('#dF'); if (!f) return;
+    if (f.equipe_id) f.equipe_id.value = S.profil.equipe_id || equipeDuMoment() || '';
+    const piecesOpts = () => {
+      const mid = f.machine_id.value, liees = mid ? piecesMachine(mid).map(l => l.piece_id) : [], autres = actifs('pieces').filter(p => !liees.includes(p.id));
+      const lbl = p => p.nom + (p.reference ? ' (' + p.reference + ')' : '');
+      f.piece_id.innerHTML = '<option value="">— Choisir —</option>' + (liees.length ? `<optgroup label="Pièces de cette machine">${liees.map(id => byId('pieces', id)).filter(Boolean).map(p => `<option value="${esc(p.id)}">${esc(lbl(p))}</option>`).join('')}</optgroup>` : '') + (autres.length ? `<optgroup label="Autres pièces du magasin">${autres.map(p => `<option value="${esc(p.id)}">${esc(lbl(p))}</option>`).join('')}</optgroup>` : '') + '<option value="__libre">Autre pièce (pas dans la liste)</option>';
+      $('#dLib').hidden = true;
+    };
+    f.machine_id.onchange = piecesOpts;
+    f.piece_id.onchange = () => { $('#dLib').hidden = f.piece_id.value !== '__libre'; };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const lib = f.piece_id.value === '__libre', q = num(f.quantite.value), desc = f.description.value.trim();
+      if (!f.machine_id.value) return say('#dMsg', 'Choisis la machine.');
+      if (!f.piece_id.value || (lib && !f.piece_libre.value.trim())) return say('#dMsg', 'Choisis ou écris la pièce.');
+      if (!q || q <= 0) return say('#dMsg', 'Indique la quantité.');
+      if (!desc) return say('#dMsg', "Explique ce qui s'est passé.");
+      await ajouter('demandes_pieces', {date: today(), equipe_id: f.equipe_id.value || null, machine_id: f.machine_id.value, piece_id: lib ? null : f.piece_id.value, piece_libre: lib ? f.piece_libre.value.trim() : null, quantite: q, motif: f.motif.value, urgence: f.urgence.value, description: desc, demandeur_nom: S.profil.nom, statut: 'en_attente'});
+      render(true); requestAnimationFrame(() => say('#dMsg', 'Demande envoyée au magasin.' + (navigator.onLine ? '' : ' Gardée sur ce téléphone, envoi dès le retour d’internet.'), 1));
+    };
+  },
+  listes() {
+    const el = $('#dL'); if (!el) return;
+    const L = rows('demandes_pieces').slice().sort((a, b) => String(b.saisi_le || '').localeCompare(String(a.saisi_le || ''))).slice(0, 80);
+    el.innerHTML = `<table class="stack"><thead><tr><th>Demandé le</th><th>Machine</th><th>Pièce</th><th class="n">Qté</th><th>État</th><th>Réponse du magasin</th><th></th></tr></thead><tbody>${L.map(d => { const [c, l] = STATUT[d.statut] || ['g', d.statut]; return `<tr><td>${quand(d.saisi_le) || dmy(d.date)}${d._attente ? ' <span class="tag o">envoi…</span>' : ''}<br><small style="color:var(--mut)">${esc(d.demandeur_nom || '')}</small></td><td><b>${esc(nomDe('machines', d.machine_id))}</b><br><small style="color:var(--mut)">${esc(d.motif)} · ${esc(d.description)}</small></td><td>${esc(d.piece_id ? pieceNom(d.piece_id) : d.piece_libre)}</td><td class="n">${fmt(d.quantite, 2)}</td><td><span class="tag ${c}">${l}</span> ${tagUrg(d.urgence)}</td><td>${d.traite_le ? `${esc(d.traite_nom || '')} · ${quand(d.traite_le)}${d.statut === 'livree' ? '<br>Livré : ' + fmt(d.quantite_livree, 2) : ''}${d.reponse ? '<br>' + esc(d.reponse) : ''}` : '—'}</td><td>${d.statut === 'en_attente' && d.saisi_par === S.user.id && !d._attente ? `<button class="btn2 mini" type="button" data-annuler="${esc(d.id)}">Annuler</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Aucune demande.</td></tr>'}</tbody></table>`;
+  }
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-annuler]'); if (!b) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Confirmer ?'; return; }
+  await modifier('demandes_pieces', b.dataset.annuler, {statut: 'annulee'});
 });
 
 /* ---------- dialogue ---------- */
