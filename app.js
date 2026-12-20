@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -142,7 +142,7 @@ async function tirer(t) {
   for (let i = 0; ; i += 1000) {
     let q = sb.from(t).select('*');
     if (DATEES.includes(t)) q = q.gte('date', daysAgo(400));
-    const {data, error} = await q.order('id').range(i, i + 999);
+    const {data, error} = await q.order(t === 'reglages' ? 'cle' : 'id').range(i, i + 999);
     if (error) throw error;
     out.push(...data);
     if (data.length < 1000) break;
@@ -156,7 +156,8 @@ async function synchroniser() {
   try {
     await flush();
     const d = {};
-    for (const t of Object.keys(LIRE)) if (peutLire(t)) d[t] = await tirer(t);
+    let ok = 0;
+    for (const t of Object.keys(LIRE)) if (peutLire(t)) { try { d[t] = await tirer(t); ok++; } catch (e) { if (estReseau(e)) throw e; console.warn(t, e); d[t] = S.d[t] || []; } }
     S.d = d; VC = {}; S.synchro = new Date().toISOString();
     await KV.set('cache', S.d); await KV.set('synchro', S.synchro);
   } catch (e) { if (!estReseau(e)) console.warn(e); }
