@@ -1,0 +1,10 @@
+revoke all on all tables in schema public from anon;
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+revoke insert, update, delete on public.journal from authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant usage on schema priv to service_role;
+grant execute on all functions in schema priv to service_role;

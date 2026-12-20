@@ -1,9 +1,21 @@
 # AYABRIQ
 
-Application de gestion de l'usine (flotte + production), web et mobile, hors ligne.
+Application de gestion de l'usine de briques : production, demandes de pièces, magasin, gazoil, parc, comptes.
+Web + téléphone (installable), fonctionne hors ligne.
 
-- `index.html`, `app.js`, `style.css` : l'application (PWA)
-- `sw.js`, `manifest.json` : installation sur téléphone et mode hors ligne
-- `supabase/01_schema.sql` : base de données et droits (RLS)
+## Contenu
+- `index.html`, `app.js`, `style.css`, `sw.js`, `manifest.json`, icônes : l'application (aucune installation, fichiers statiques).
+- `vendor/supabase.js` : bibliothèque Supabase (copie locale, pour le hors ligne).
+- `supabase/01_schema.sql` … `06_donnees_depart.sql` : la base de données et les droits, à exécuter dans l'ordre.
+- `supabase/functions/comptes/index.ts` : fonction serveur qui crée et gère les comptes (réservée à l'administrateur).
 
-Les données sont dans Supabase. Sans compte créé par l'administrateur, on ne voit rien.
+## Remettre l'application ailleurs
+1. Créer un projet Supabase, exécuter les fichiers SQL 01 à 06 dans **SQL Editor**, puis déployer la fonction `comptes`.
+2. Dans `app.js`, remplacer `SUPA_URL` et `SUPA_KEY` (clé « publishable ») par ceux du nouveau projet.
+3. Mettre les fichiers sur n'importe quel hébergement de pages (GitHub Pages, Cloudflare Pages, Netlify, serveur web).
+4. Créer le premier utilisateur dans Supabase (Authentication → Add user), puis lui donner le rôle admin :
+   `insert into public.profils (id, nom, role) values ('<id de l'utilisateur>', '<nom>', 'admin');`
+
+## Important
+Ce fichier contient le **code** de l'application. Les **données** (saisies, comptes) sont dans Supabase :
+pour les garder, faire des sauvegardes de la base (plan Pro : sauvegarde automatique chaque jour).

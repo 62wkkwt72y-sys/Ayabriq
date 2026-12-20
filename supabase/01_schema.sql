@@ -1,6 +1,6 @@
 -- =====================================================================
 --  AYABRIQ — gestion usine : flotte + production
---  Base Supabase (PostgreSQL) — à coller dans SQL Editor puis "Run"
+--  Base Supabase (PostgreSQL). Ordre : 01 → 06, dans SQL Editor.
 --  Sécurité : chaque table est protégée par RLS (Row Level Security).
 --  Personne ne voit rien sans compte ; chaque rôle ne voit que son domaine.
 -- =====================================================================
