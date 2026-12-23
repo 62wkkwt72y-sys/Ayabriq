@@ -69,3 +69,10 @@ dialog::backdrop{background:#0008}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .alerts li[role=button],[data-fiche]{cursor:pointer}
+
+.choixp{display:grid;gap:8px}
+.plist{display:grid;gap:6px;max-height:52vh;overflow:auto;align-content:start}
+.plist h3{margin:8px 0 0;font-size:14px;color:var(--y);font-weight:700}
+.pch{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:start;background:var(--pan2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;font-weight:400;cursor:pointer}
+.pch b{display:block}.pch small{display:block;color:var(--mut);font-size:13px}.pch .tag{font-style:normal;flex:none}
+.pch[aria-pressed=true]{border-color:var(--y)}

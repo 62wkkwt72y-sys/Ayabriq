@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -268,7 +268,7 @@ function dessiner() {
   if (!S.role) return;
   const main = $('#main');
   // ne pas redessiner pendant une saisie (sauf changement d'onglet)
-  if (!forcer && main.contains(document.activeElement) && document.activeElement.matches('input,select,textarea')) { majListes(); return; }
+  if (!forcer && ((main.contains(document.activeElement) && document.activeElement.matches('input,select,textarea')) || $('#dF')?.machine_id.value)) { majListes(); return; }
   forcer = false;
   const vue = VUES[S.tab];
   main.innerHTML = vue ? vue.html() : '';
@@ -789,7 +789,35 @@ function stockPieces() {
   }
   return R;
 }
-const piecesMachine = mid => rows('machine_pieces').filter(l => l.machine_id === mid);
+const piecesMachine = mid => rows('machine_pieces').filter(l => l.machine_id === mid && byId('pieces', l.piece_id)?.actif !== false && byId('pieces', l.piece_id)).sort((a, b) => (a.ordre ?? 1e6) - (b.ordre ?? 1e6));
+const sansAccent = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const cherche = (q, ...champs) => { const t = sansAccent(champs.join(' ')); return sansAccent(q).split(/\s+/).every(m => t.includes(m)); };
+const itEs = p => [p.nom_it && 'IT : ' + p.nom_it, p.nom_es && 'ES : ' + p.nom_es].filter(Boolean).join(' · ');
+// liste déroulante des articles, rangée par machine (les mêmes noms existent sur plusieurs machines)
+function optsPieces() {
+  const mach = new Map(rows('machine_pieces').map(l => [l.piece_id, l.machine_id])), G = new Map([['Magasin général', []]]);
+  for (const m of actifs('machines')) G.set(m.nom, []);
+  for (const p of actifs('pieces')) { const n = nomDe('machines', mach.get(p.id)); (G.get(n) || G.get('Magasin général')).push(p); }
+  return '<option value="">— Choisir —</option>' + [...G].filter(([, L]) => L.length).map(([n, L]) => `<optgroup label="${esc(n)}">${L.map(p => `<option value="${esc(p.id)}">${esc(p.nom + (p.reference ? ' (' + p.reference + ')' : ''))}</option>`).join('')}</optgroup>`).join('');
+}
+// catalogue de départ (catalogue.json) : n'ajoute que ce qui manque, ne modifie jamais un article existant
+async function chargerCatalogue(btn) {
+  if (!navigator.onLine) return say('#catMsg', 'Il faut internet pour charger le catalogue.');
+  btn.disabled = true; say('#catMsg', 'Chargement…');
+  try {
+    const rep = await fetch('catalogue.json'); if (!rep.ok) throw new Error('catalogue introuvable');
+    const cat = await rep.json(), P = [], L = [];
+    for (const m of rows('machines')) (cat[m.nom] || []).forEach(([id, groupe, usure, nom, nom_it, nom_es, categorie, unite], i) => {
+      if (byId('pieces', id)) return;
+      P.push({id, nom, nom_it, nom_es, categorie, unite}); L.push({machine_id: m.id, piece_id: id, quantite: null, groupe, usure: !!usure, ordre: i + 1});
+    });
+    for (const [t, R, c] of [['pieces', P, 'id'], ['machine_pieces', L, 'machine_id,piece_id']]) for (let i = 0; i < R.length; i += 200) {
+      const {error} = await sb.from(t).upsert(R.slice(i, i + 200), {onConflict: c, ignoreDuplicates: true}); if (error) throw error;
+    }
+    await synchroniser(); render(true);
+  } catch (e) { btn.disabled = false; say('#catMsg', 'Catalogue non chargé : ' + (e.message || e) + '. Réessaie.'); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('#catBtn'); if (b) chargerCatalogue(b); });
 const urgOrd = {'Machine arrêtée': 0, 'Urgente': 1, 'Normale': 2};
 const tagUrg = u => `<span class="tag ${u === 'Machine arrêtée' ? 'r' : u === 'Urgente' ? 'o' : 'g'}">${esc(u)}</span>`;
 const quand = s => s ? dmy(s.slice(0, 10)) + ' ' + hm(s) : '';
@@ -802,7 +830,7 @@ VUES.magasin = {
     <div class="grid2">
       ${ecr ? `<div class="card"><h2>Mouvement de stock</h2><form class="form" id="mF" autocomplete="off">
         <label>Mouvement<select name="type"><option value="entree">Entrée (achat reçu)</option><option value="sortie">Sortie (pièce donnée)</option><option value="retour">Retour au magasin</option><option value="inventaire">Inventaire (quantité comptée)</option></select></label>
-        <label class="full">Article<select name="piece_id" required>${opts(actifs('pieces'), p => p.id, p => p.nom + (p.reference ? ' (' + p.reference + ')' : ''))}</select></label>
+        <label class="full">Article<select name="piece_id" required>${optsPieces()}</select></label>
         <label>Quantité<input name="quantite" type="number" min="0" step="0.01" inputmode="decimal" required></label>
         <label>Date<input name="date" type="date" required value="${today()}"></label>
         <label data-m="entree">Prix unitaire (DH)<input name="prix_unitaire" type="number" min="0" step="0.01" inputmode="decimal"></label>
@@ -814,7 +842,7 @@ VUES.magasin = {
         <p class="full hint" id="mPrev">Choisis un article pour voir son stock.</p>
         <div class="full row"><button class="btn" type="submit">Enregistrer</button></div></form><p class="msg" id="mMsg"></p>
         <datalist id="fourL">${[...new Set(rows('stock_mouvements').map(x => x.fournisseur).filter(Boolean))].sort().map(f => `<option value="${esc(f)}">`).join('')}</datalist></div>` : ''}
-      <div class="card"><h2>Pièces par machine</h2><select id="pmM" aria-label="Machine">${machineOpts('— Choisis une machine —')}</select><div class="scroll" id="pmL" style="margin-top:10px"></div></div>
+      <div class="card"><h2>Pièces par machine</h2>${['admin', 'magasinier'].includes(S.role) && !rows('machine_pieces').some(l => l.groupe) ? `<p class="hint">Catalogue de départ : les pièces de rechange de toutes les machines, avec les noms italien et espagnol.</p><div class="row" style="margin:8px 0 12px"><button class="btn" type="button" id="catBtn">Charger le catalogue des pièces</button></div>` : ''}<p class="msg" id="catMsg"></p><select id="pmM" aria-label="Machine">${machineOpts('— Choisis une machine —')}</select><div class="scroll" id="pmL" style="margin-top:10px"></div></div>
     </div>
     <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0 auto 0 0">Articles</h2><input type="search" id="aS" placeholder="Chercher un article" style="max-width:240px">${ecr ? '<button class="btn2 mini" type="button" id="artAdd">Nouvel article</button>' : ''}</div><div class="scroll" id="artL"></div></div>
     <div class="card"><h2>Derniers mouvements</h2><div class="scroll" id="mvL"></div></div>`;
@@ -857,12 +885,14 @@ VUES.magasin = {
     }
     const q = ($('#aS')?.value || '').trim().toLowerCase(), ecr = peutEcrire('pieces');
     const al = $('#artL');
-    if (al) al.innerHTML = `<table class="stack"><thead><tr><th>Article</th><th>Catégorie</th><th class="n">Stock</th><th class="n">Minimum</th><th>Emplacement</th><th class="n">Prix moyen</th><th>Machines</th><th></th></tr></thead><tbody>${P.filter(p => !q || [p.nom, p.reference, p.categorie, p.emplacement].join(' ').toLowerCase().includes(q)).map(p => { const r = R[p.id] || {q: 0, cmup: 0}, mn = num(p.stock_min), ms = rows('machine_pieces').filter(l => l.piece_id === p.id).map(l => nomDe('machines', l.machine_id)).filter(Boolean); return `<tr><td><b>${esc(p.nom)}</b>${p.reference ? '<br><small style="color:var(--mut)">' + esc(p.reference) + '</small>' : ''}</td><td>${esc(p.categorie)}</td><td class="n"><span class="tag ${r.q <= 0 ? 'r' : mn != null && r.q <= mn ? 'o' : 't'}">${fmt(r.q, 2)} ${esc(p.unite || '')}</span></td><td class="n">${mn != null ? fmt(mn) : '—'}</td><td>${esc(p.emplacement)}</td><td class="n">${fmt(r.cmup, 2)}</td><td>${esc(ms.join(', '))}</td><td>${ecr ? `<button class="btn2 mini" type="button" data-art="${esc(p.id)}">Modifier</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="8" class="empty">${P.length ? 'Aucun résultat.' : 'Aucun article. Crée-les avec « Nouvel article ».'}</td></tr>`}</tbody></table>`;
+    const mNoms = id => rows('machine_pieces').filter(l => l.piece_id === id).map(l => nomDe('machines', l.machine_id)).join(' ');
+    const PF = P.filter(p => !q || cherche(q, p.nom, p.nom_it, p.nom_es, p.reference, p.categorie, p.emplacement, mNoms(p.id)));
+    if (al) al.innerHTML = `<table class="stack"><thead><tr><th>Article</th><th>Catégorie</th><th class="n">Stock</th><th class="n">Minimum</th><th>Emplacement</th><th class="n">Prix moyen</th><th>Machines</th><th></th></tr></thead><tbody>${PF.slice(0, 100).map(p => { const r = R[p.id] || {q: 0, cmup: 0}, mn = num(p.stock_min), ms = rows('machine_pieces').filter(l => l.piece_id === p.id).map(l => nomDe('machines', l.machine_id)).filter(Boolean); return `<tr><td><b>${esc(p.nom)}</b>${p.reference ? '<br><small style="color:var(--mut)">' + esc(p.reference) + '</small>' : ''}</td><td>${esc(p.categorie)}</td><td class="n"><span class="tag ${r.q <= 0 ? 'r' : mn != null && r.q <= mn ? 'o' : 't'}">${fmt(r.q, 2)} ${esc(p.unite || '')}</span></td><td class="n">${mn != null ? fmt(mn) : '—'}</td><td>${esc(p.emplacement)}</td><td class="n">${fmt(r.cmup, 2)}</td><td>${esc(ms.join(', '))}</td><td>${ecr ? `<button class="btn2 mini" type="button" data-art="${esc(p.id)}">Modifier</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="8" class="empty">${P.length ? 'Aucun résultat.' : 'Aucun article. Crée-les avec « Nouvel article ».'}</td></tr>`}</tbody></table>${PF.length > 100 ? `<p class="hint">100 articles affichés sur ${fmt(PF.length)}. Écris un nom de pièce ou de machine pour trouver les autres.</p>` : ''}`;
     const pm = $('#pmL'), mid = $('#pmM')?.value;
     if (pm) {
       const L = mid ? piecesMachine(mid) : [], edit = peutEcrire('machine_pieces');
-      pm.innerHTML = !mid ? '<p class="empty">Choisis une machine pour voir ses pièces de rechange.</p>' : `<table class="stack"><thead><tr><th>Pièce</th><th class="n">Qté montée</th><th class="n">Stock</th><th></th></tr></thead><tbody>${L.map(l => { const r = R[l.piece_id] || {q: 0}; return `<tr><td>${esc(pieceNom(l.piece_id))}${l.remarque ? '<br><small style="color:var(--mut)">' + esc(l.remarque) + '</small>' : ''}</td><td class="n">${fmt(l.quantite, 2)}</td><td class="n"><span class="tag ${r.q <= 0 ? 'r' : 't'}">${fmt(r.q, 2)}</span></td><td>${edit ? `<button class="btn2 mini" type="button" data-pmdel="${esc(l.id)}">Retirer</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">Aucune pièce liée à cette machine.</td></tr>'}</tbody></table>${edit ? `<div class="row" style="margin-top:10px"><select id="pmP" style="flex:2;min-width:180px" aria-label="Pièce">${opts(actifs('pieces').filter(p => !L.some(l => l.piece_id === p.id)), p => p.id, p => p.nom + (p.reference ? ' (' + p.reference + ')' : ''), '— Ajouter une pièce —')}</select><input id="pmQ" type="number" min="0" step="1" value="1" style="max-width:90px" aria-label="Quantité montée"><button class="btn2 mini" type="button" id="pmAdd">Ajouter</button></div>` : ''}`;
-      const add = $('#pmAdd'); if (add) add.onclick = async () => { const pid = $('#pmP').value; if (!pid) return; await ajouter('machine_pieces', {machine_id: mid, piece_id: pid, quantite: num($('#pmQ').value) || 1}); };
+      pm.innerHTML = !mid ? '<p class="empty">Choisis une machine pour voir ses pièces de rechange.</p>' : `<table class="stack"><thead><tr><th>Pièce</th><th class="n">Qté montée</th><th class="n">Stock</th><th></th></tr></thead><tbody>${L.map(l => { const r = R[l.piece_id] || {q: 0}; return `<tr><td>${esc(pieceNom(l.piece_id))}${l.usure ? ' <span class="tag o">usure</span>' : ''}<br><small style="color:var(--mut)">${esc([l.groupe, itEs(byId('pieces', l.piece_id))].filter(Boolean).join(' · '))}</small>${l.remarque ? '<br><small style="color:var(--mut)">' + esc(l.remarque) + '</small>' : ''}</td><td class="n">${fmt(l.quantite, 2)}</td><td class="n"><span class="tag ${r.q <= 0 ? 'r' : 't'}">${fmt(r.q, 2)}</span></td><td>${edit ? `<button class="btn2 mini" type="button" data-pmdel="${esc(l.id)}">Retirer</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">Aucune pièce liée à cette machine.</td></tr>'}</tbody></table>${edit ? `<div class="row" style="margin-top:10px"><select id="pmP" style="flex:2;min-width:180px" aria-label="Pièce">${optsPieces()}</select><input id="pmQ" type="number" min="0" step="1" value="1" style="max-width:90px" aria-label="Quantité montée"><button class="btn2 mini" type="button" id="pmAdd">Ajouter</button></div>` : ''}`;
+      const add = $('#pmAdd'); if (add) add.onclick = async () => { const pid = $('#pmP').value; if (!pid || L.some(l => l.piece_id === pid)) return; await ajouter('machine_pieces', {machine_id: mid, piece_id: pid, quantite: num($('#pmQ').value) || 1}); };
     }
     const mv = $('#mvL');
     if (mv) mv.innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Type</th><th>Article</th><th class="n">Quantité</th><th>Machine / fournisseur</th><th>Motif / bon</th><th></th></tr></thead><tbody>${rows('stock_mouvements').slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.saisi_le || '').localeCompare(String(a.saisi_le || ''))).slice(0, 60).map(x => `<tr><td>${dmy(x.date)}${x._attente ? ' <span class="tag o">en attente</span>' : ''}</td><td><span class="tag ${x.type === 'sortie' ? 'o' : x.type === 'inventaire' ? 'y' : 't'}">${MVT[x.type]}</span>${x.demande_id ? ' <span class="tag g">demande</span>' : ''}</td><td>${esc(pieceNom(x.piece_id))}</td><td class="n">${x.type === 'sortie' ? '−' : x.type === 'inventaire' ? '=' : '+'} ${fmt(x.quantite, 2)}</td><td>${esc(x.machine_id ? nomDe('machines', x.machine_id) : x.vehicule_id ? nomDe('vehicules', x.vehicule_id, 'matricule') : x.fournisseur || '')}</td><td>${esc(x.bon || x.motif || '')}</td><td>${x.demande_id ? '' : btnSuppr('stock_mouvements', x)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun mouvement.</td></tr>'}</tbody></table>`;
@@ -911,7 +941,7 @@ VUES.demandes = {
       <p class="hint" style="margin-bottom:12px">La demande est enregistrée avec ton nom, la date et l'heure. Le magasinier la livre ou la refuse, et sa réponse est enregistrée aussi.</p>
       <form class="form" id="dF" autocomplete="off">
         <label class="full">Machine<select name="machine_id" required>${machineOpts()}</select></label>
-        <label class="full">Pièce<select name="piece_id"><option value="">— Choisis d'abord la machine —</option></select></label>
+        <div class="full choixp"><input type="hidden" name="piece_id"><label>Pièce<input id="dQ" type="search" placeholder="Chercher : hélice, camicia, correa…" hidden></label><div id="dP" class="plist"><p class="empty">Choisis d'abord la machine.</p></div></div>
         <label class="full" id="dLib" hidden>Pièce (hors catalogue)<input name="piece_libre" placeholder="Nom et référence de la pièce"></label>
         <label>Quantité<input name="quantite" type="number" min="0.01" step="0.01" value="1" required></label>
         <label>Motif<select name="motif"><option>Panne</option><option>Usure</option><option>Entretien</option><option>Casse</option><option>Autre</option></select></label>
@@ -924,14 +954,29 @@ VUES.demandes = {
   lier() {
     const f = $('#dF'); if (!f) return;
     if (f.equipe_id) f.equipe_id.value = S.profil.equipe_id || equipeDuMoment() || '';
-    const piecesOpts = () => {
-      const mid = f.machine_id.value, liees = mid ? piecesMachine(mid).map(l => l.piece_id) : [], autres = actifs('pieces').filter(p => !liees.includes(p.id));
-      const lbl = p => p.nom + (p.reference ? ' (' + p.reference + ')' : '');
-      f.piece_id.innerHTML = '<option value="">— Choisir —</option>' + (liees.length ? `<optgroup label="Pièces de cette machine">${liees.map(id => byId('pieces', id)).filter(Boolean).map(p => `<option value="${esc(p.id)}">${esc(lbl(p))}</option>`).join('')}</optgroup>` : '') + (autres.length ? `<optgroup label="Autres pièces du magasin">${autres.map(p => `<option value="${esc(p.id)}">${esc(lbl(p))}</option>`).join('')}</optgroup>` : '') + '<option value="__libre">Autre pièce (pas dans la liste)</option>';
-      $('#dLib').hidden = true;
+    const ligne = (id, nom, sous, usure) => `<button type="button" class="pch" data-p="${esc(id)}" aria-pressed="${f.piece_id.value === id}"><span><b>${esc(nom)}</b>${sous ? `<small>${esc(sous)}</small>` : ''}</span>${usure ? '<i class="tag o">usure</i>' : ''}</button>`;
+    const dessiner = () => {
+      const mid = f.machine_id.value, box = $('#dP'), q = $('#dQ').value.trim(), sel = f.piece_id.value;
+      $('#dQ').hidden = !mid || !!sel;
+      $('#dLib').hidden = sel !== '__libre';
+      if (!mid) { box.innerHTML = '<p class="empty">Choisis d\'abord la machine.</p>'; return; }
+      const lbl = p => p.nom + (p.reference ? ' (' + p.reference + ')' : ''), L = piecesMachine(mid);
+      if (sel) {
+        const p = byId('pieces', sel), l = L.find(x => x.piece_id === sel);
+        box.innerHTML = ligne(sel, p ? lbl(p) : 'Autre pièce (pas dans la liste)', p ? itEs(p) : '', l?.usure) + '<button type="button" class="btn2 mini" data-p="">Changer de pièce</button>';
+        return;
+      }
+      const G = new Map();
+      for (const l of L) { const p = byId('pieces', l.piece_id); if (q && !cherche(q, p.nom, p.nom_it, p.nom_es, p.reference, l.groupe)) continue; const g = l.groupe || 'Pièces de cette machine'; if (!G.has(g)) G.set(g, []); G.get(g).push(ligne(p.id, lbl(p), itEs(p), l.usure)); }
+      const ids = new Set(L.map(l => l.piece_id)), liees = new Set(rows('machine_pieces').map(l => l.piece_id));
+      const autres = actifs('pieces').filter(p => !ids.has(p.id) && !liees.has(p.id) && (!q || cherche(q, p.nom, p.nom_it, p.nom_es, p.reference)));
+      if (autres.length) G.set('Magasin général', autres.slice(0, 40).map(p => ligne(p.id, lbl(p), itEs(p))));
+      box.innerHTML = ([...G].map(([g, h]) => `<h3>${esc(g)}</h3>${h.join('')}`).join('') || `<p class="empty">${q ? 'Aucune pièce trouvée.' : 'Aucune pièce enregistrée pour cette machine.'}</p>`) + ligne('__libre', 'Autre pièce (pas dans la liste)');
     };
-    f.machine_id.onchange = piecesOpts;
-    f.piece_id.onchange = () => { $('#dLib').hidden = f.piece_id.value !== '__libre'; };
+    f.machine_id.onchange = () => { f.piece_id.value = ''; $('#dQ').value = ''; dessiner(); };
+    $('#dQ').oninput = dessiner;
+    $('#dQ').onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+    $('#dP').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; f.piece_id.value = b.dataset.p; dessiner(); $('#dP').scrollTop = 0; };
     f.onsubmit = async e => {
       e.preventDefault();
       const lib = f.piece_id.value === '__libre', q = num(f.quantite.value), desc = f.description.value.trim();
