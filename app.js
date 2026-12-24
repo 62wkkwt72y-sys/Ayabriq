@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -35,7 +35,7 @@ const ROLES = {
   chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'machines', 'demandes', 'reglages']},
   chef_equipe: {l: "Chef d'équipe", tabs: ['production', 'machines', 'demandes']},
   pompiste: {l: 'Pompiste', tabs: ['gazoil', 'parc']},
-  magasinier: {l: 'Magasinier', tabs: ['magasin', 'atelier', 'pneus', 'parc']}
+  magasinier: {l: 'Magasinier', tabs: ['magasin', 'machines', 'atelier', 'pneus', 'parc']}
 };
 const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', machines: 'Machines', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
 const PROD_LIRE = ['admin', 'bureau', 'patron', 'chef_production', 'chef_equipe'];
@@ -49,10 +49,10 @@ const LIRE = {
   pannes: ['admin', 'bureau', 'patron', 'magasinier'],
   pneus: ['admin', 'bureau', 'patron', 'magasinier'],
   documents: ['admin', 'bureau', 'patron'],
-  produits: PROD_LIRE, equipes: PROD_LIRE, fours: PROD_LIRE,
+  produits: PROD_LIRE, equipes: [...PROD_LIRE, 'magasinier'], fours: PROD_LIRE,
   machines: [...PROD_LIRE, 'magasinier'],
   prod_argile: PROD_LIRE, prod_faconnage: PROD_LIRE, prod_sechage: PROD_LIRE, prod_cuisson: PROD_LIRE,
-  prod_energie: PROD_LIRE, prod_arrets: PROD_LIRE,
+  prod_energie: PROD_LIRE, prod_arrets: [...PROD_LIRE, 'magasinier'],
   prod_stock: ['admin', 'bureau', 'patron', 'chef_production'],
   pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
   machine_pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
