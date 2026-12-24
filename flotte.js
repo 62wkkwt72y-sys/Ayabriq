@@ -6,7 +6,7 @@
    ===================================================================== */
 
 const DOCS = [['assurance', 'fin_assurance', 'Assurance'], ['visite', 'fin_visite', 'Visite technique'], ['agrement', 'fin_agrement', 'Agrément'], ['autorisation', 'fin_autorisation', 'Autorisation zone interdite']];
-const ALERTE_J = 7; // alerte une semaine avant
+const alerteJ = () => num(reglage('alertes').documents) ?? 7; // jours avant l'échéance
 const ROUTIERS = ['camion', 'tracteur', 'semi', 'remorque', 'potchar'];
 function docsOf(v) {
   if (ROUTIERS.includes(v.type)) return DOCS;
@@ -14,7 +14,7 @@ function docsOf(v) {
   return DOCS.slice(0, 1); // engins : assurance seulement
 }
 const joursAvant = d => d ? Math.round((new Date(d + 'T12:00') - new Date(today() + 'T12:00')) / 864e5) : null;
-const tagDate = (d, vide = '—') => { const j = joursAvant(d); return d ? `<span class="tag ${j < 0 ? 'r' : j <= ALERTE_J ? 'o' : 't'}">${dmy(d)}</span>` : `<span class="tag g">${vide}</span>`; };
+const tagDate = (d, vide = '—') => { const j = joursAvant(d); return d ? `<span class="tag ${j < 0 ? 'r' : j <= alerteJ() ? 'o' : 't'}">${dmy(d)}</span>` : `<span class="tag g">${vide}</span>`; };
 const vmat = id => nomDe('vehicules', id, 'matricule') || '?';
 const lienV = id => `<a href="#" data-fiche="${esc(id)}" style="color:var(--ink);font-weight:700">${esc(vmat(id))}</a>`;
 const coutPanne = p => (num(p.cout_pieces) || 0) + (num(p.cout_main_oeuvre) || 0);
@@ -75,7 +75,7 @@ const consoU = v => unite(v) === 'h' ? 'L/h' : 'L/100';
 let FM = today().slice(0, 7);
 VUES.flotte = {
   html() {
-    return `<div class="row" style="margin-bottom:12px"><h2 style="margin:0 auto 0 0">Suivi de la flotte</h2><label style="display:flex;align-items:center;gap:8px">Mois<select id="fM" style="width:auto">${moisOpts(FM)}</select></label></div>
+    return `<div class="row" style="margin-bottom:12px"><h2 style="margin:0;margin-inline-end:auto">Suivi de la flotte</h2><label style="display:flex;align-items:center;gap:8px">Mois<select id="fM" style="width:auto">${moisOpts(FM)}</select></label></div>
     <div class="kpis" id="fK"></div>
     <div class="grid2"><div class="card"><h2>Alertes</h2><ul class="alerts" id="fA"></ul></div>
     <div class="card"><h2>Coût par véhicule</h2><p style="margin:0 0 10px;color:var(--mut);font-size:14px"><span style="color:var(--y)">●</span> Gazoil &nbsp; <span style="color:var(--r)">●</span> Pannes &nbsp; <span style="color:var(--o)">●</span> Pneus</p><div class="bars" id="fB"></div></div></div>
@@ -89,7 +89,7 @@ VUES.flotte = {
     let L = 0, DH = 0, PN = 0, PU = 0, km = 0, Lc = 0;
     for (const [id, s] of Object.entries(ST)) { L += s.L; DH += s.dh; PN += s.pn; PU += s.pu; const v = byId('vehicules', id); if (v && unite(v) === 'km' && gtOf(v) === 'camion') { km += s.km; Lc += s.Lc; } }
     const ext = lire('pleins').filter(p => p.date.startsWith(M) && p.exterieur_nom).reduce((a, p) => a + (p.litres || 0), 0);
-    const ouvertes = lire('pannes').filter(p => p.statut === 'En cours'), E = echeancesListe(), exp = E.filter(x => x.j != null && x.j < 0), bient = E.filter(x => x.j != null && x.j >= 0 && x.j <= ALERTE_J);
+    const ouvertes = lire('pannes').filter(p => p.statut === 'En cours'), E = echeancesListe(), exp = E.filter(x => x.j != null && x.j < 0), bient = E.filter(x => x.j != null && x.j >= 0 && x.j <= alerteJ());
     const moy = km ? Lc / km * 100 : null;
     $('#fK').innerHTML = kpi('y', 'Gazoil', fmt(L) + ' L', fmt(DH) + ' DH' + (ext ? ' · dont ' + fmt(ext) + ' L extérieur' : '')) +
       (peutLire('pannes') ? kpi('r', 'Pannes', fmt(PN) + ' DH', lire('pannes').filter(p => p.date.startsWith(M)).length + ' intervention(s)') : '') +
@@ -97,7 +97,7 @@ VUES.flotte = {
       kpi('', 'Coût total', fmt(DH + PN + PU) + ' DH', 'gazoil + pannes + pneus') +
       kpi('t', 'Conso moyenne camions', moy ? fmt(moy, 1) + ' L/100' : '—', fmt(km) + ' km suivis') +
       (peutLire('pannes') ? kpi(ouvertes.length ? 'r' : 't', 'Immobilisés', fmt(new Set(ouvertes.map(p => p.vehicule_id)).size), 'panne en cours') : '') +
-      kpi(exp.length ? 'r' : bient.length ? 'y' : 't', 'Échéances', fmt(exp.length + bient.length), exp.length + ' expirée(s), ' + bient.length + ' dans ' + ALERTE_J + ' j');
+      kpi(exp.length ? 'r' : bient.length ? 'y' : 't', 'Échéances', fmt(exp.length + bient.length), exp.length + ' expirée(s), ' + bient.length + ' dans ' + alerteJ() + ' j');
     // alertes
     const A = [];
     for (const x of exp) A.push({c: 'var(--r)', id: x.v.id, t: `${x.v.matricule} — ${x.n} expiré(e)`, d: `Depuis ${-x.j} jour(s), le ${dmy(x.d)}.`});
@@ -141,6 +141,7 @@ VUES.atelier = {
       <label><span id="pKmL">Compteur</span><input name="compteur" type="number" min="0" step="1" inputmode="numeric"></label>
       <label>Type<select name="categorie" required>${opts(PCATS, x => x, x => x, null)}</select></label>
       <label>Lieu<input name="lieu" placeholder="Garage usine, route, garage extérieur…"></label>
+      <div class="full" id="pOps" hidden></div>
       <label class="full">Description<textarea name="description" rows="2" required placeholder="Ce qui ne va pas, ce qui a été fait"></textarea></label>
       <label>Chauffeur<select name="chauffeur_id">${opts(actifs('chauffeurs'), c => c.id, c => c.nom, '— Aucun —')}</select></label>
       <label>État<select name="statut"><option value="En cours">En cours (véhicule immobilisé)</option><option value="Réparé">Déjà réparé</option></select></label>
@@ -148,12 +149,15 @@ VUES.atelier = {
       <label>Main d'œuvre (DH)<input name="cout_main_oeuvre" type="number" min="0" step="0.01" inputmode="decimal"></label>
       <p class="full hint" id="pPrev">Choisis un véhicule.</p>
       <div class="full row"><button class="btn" type="submit">Enregistrer</button></div></form><p class="msg" id="pMsg"></p></div>` : ''}
-    <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0 auto 0 0">Historique des pannes</h2><input type="search" id="pS" placeholder="Chercher matricule, type, description" style="max-width:300px"></div><div class="scroll" id="pL"></div></div>`;
+    <div class="card"><h2>Entretien préventif</h2><div class="scroll" id="aE"></div></div>
+    <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;margin-inline-end:auto">Historique des pannes</h2><input type="search" id="pS" placeholder="Chercher matricule, type, description" style="max-width:300px"></div><div class="scroll" id="pL"></div></div>`;
   },
   lier() {
     $('#pS').oninput = () => majListes();
     const f = $('#pF'); if (!f) return;
-    const maj = () => { const v = byId('vehicules', f.vehicule_id.value); $('#pKmL').textContent = v ? `Compteur (${unite(v)})` : 'Compteur';
+    const ops = () => { const v = byId('vehicules', f.vehicule_id.value), on = f.categorie.value === 'Entretien / vidange' && v; $('#pOps').hidden = !on; $('#pOps').innerHTML = on ? `<small style="color:var(--mut)">Ce qui a été fait :</small><div class="chips">${planDe(v).map(([k, n]) => `<label class="chip ck"><input type="checkbox" value="${k}"> ${esc(n)}</label>`).join('')}</div>` : ''; if (on) f.statut.value = 'Réparé'; };
+    f.categorie.onchange = ops;
+    const maj = () => { ops(); const v = byId('vehicules', f.vehicule_id.value); $('#pKmL').textContent = v ? `Compteur (${unite(v)})` : 'Compteur';
       if (v?.chauffeur_id && !f.chauffeur_id.value) f.chauffeur_id.value = v.chauffeur_id;
       const der = lire('pannes').filter(p => p.vehicule_id === v?.id).sort((a, b) => b.date.localeCompare(a.date))[0];
       $('#pPrev').innerHTML = !v ? 'Choisis un véhicule.' : `Compteur connu : <b>${fmt(compteurActuel(v.id))} ${unite(v)}</b>.` + (der ? ` Dernière panne : ${dmy(der.date)} · ${esc(der.categorie)} (${esc(der.description)}).` : ' Aucune panne enregistrée.'); };
@@ -162,8 +166,10 @@ VUES.atelier = {
       e.preventDefault();
       const v = byId('vehicules', f.vehicule_id.value), d = f.description.value.trim();
       if (!v || !d) return say('#pMsg', 'Choisis le véhicule et écris la description.');
-      const st = f.statut.value;
-      await ajouter('pannes', {date: f.date.value, vehicule_id: v.id, compteur: num(f.compteur.value), categorie: f.categorie.value, description: d, lieu: f.lieu.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, cout_pieces: num(f.cout_pieces.value) || 0, cout_main_oeuvre: num(f.cout_main_oeuvre.value) || 0, statut: st, date_fin: st === 'Réparé' ? f.date.value : null});
+      const st = f.statut.value, fait = $$('#pOps input:checked').map(x => x.value);
+      if (f.categorie.value === 'Entretien / vidange' && !fait.length) return say('#pMsg', 'Coche ce qui a été fait.');
+      if (fait.length && planUnite(v) !== 'j' && num(f.compteur.value) == null) return say('#pMsg', 'Écris le compteur : il sert à calculer le prochain entretien.');
+      await ajouter('pannes', {operations: fait, date: f.date.value, vehicule_id: v.id, compteur: num(f.compteur.value), categorie: f.categorie.value, description: d, lieu: f.lieu.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, cout_pieces: num(f.cout_pieces.value) || 0, cout_main_oeuvre: num(f.cout_main_oeuvre.value) || 0, statut: st, date_fin: st === 'Réparé' ? f.date.value : null});
       render(true); requestAnimationFrame(() => say('#pMsg', `Panne enregistrée pour ${v.matricule}.` + (navigator.onLine ? '' : ' Gardée sur cet appareil.'), 1));
     };
     maj();
@@ -173,6 +179,7 @@ VUES.atelier = {
     const ecr = peutEcrire('pannes');
     $('#aK').innerHTML = kpi(ouv.length ? 'r' : 't', 'Immobilisés', fmt(new Set(ouv.map(p => p.vehicule_id)).size), 'en ce moment') + kpi('', 'Pannes ce mois', fmt(P.filter(p => p.date.startsWith(M)).length), fmt(P.filter(p => p.date.startsWith(M)).reduce((a, p) => a + coutPanne(p), 0)) + ' DH') + kpi('', 'Pannes ' + Y, fmt(P.filter(p => p.date.startsWith(Y)).length), fmt(P.filter(p => p.date.startsWith(Y)).reduce((a, p) => a + coutPanne(p), 0)) + ' DH');
     $('#aO').innerHTML = `<table class="stack"><thead><tr><th>Depuis</th><th>Véhicule</th><th>Type</th><th>Description</th><th>Lieu</th><th class="n">Jours</th><th></th></tr></thead><tbody>${ouv.map(p => `<tr><td>${dmy(p.date)}${p._attente ? ' <span class="tag o">en attente</span>' : ''}</td><td>${lienV(p.vehicule_id)}</td><td>${esc(p.categorie)}</td><td>${esc(p.description)}</td><td>${esc(p.lieu)}</td><td class="n"><span class="tag r">${-joursAvant(p.date)}</span></td><td>${ecr ? `<button class="btn mini" type="button" data-repare="${esc(p.id)}">Réparé</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Aucun véhicule immobilisé.</td></tr>'}</tbody></table>`;
+    $('#aE').innerHTML = tableEntretien();
     const q = ($('#pS')?.value || '').trim().toLowerCase();
     const H = P.filter(p => !q || [vmat(p.vehicule_id), p.categorie, p.description, p.lieu].join(' ').toLowerCase().includes(q)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, q ? 200 : 50);
     $('#pL').innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Véhicule</th><th>Type</th><th>Description</th><th class="n">Compteur</th><th class="n">Pièces</th><th class="n">M.O.</th><th>État</th><th></th></tr></thead><tbody>${H.map(p => `<tr><td>${dmy(p.date)}</td><td>${lienV(p.vehicule_id)}</td><td>${esc(p.categorie)}</td><td>${esc(p.description)}${p.lieu ? '<br><small style="color:var(--mut)">' + esc(p.lieu) + '</small>' : ''}</td><td class="n">${fmt(p.compteur)}</td><td class="n">${fmt(p.cout_pieces)}</td><td class="n">${fmt(p.cout_main_oeuvre)}</td><td>${p.statut === 'En cours' ? '<span class="tag r">En cours</span>' : '<span class="tag t">Réparé' + (p.date_fin ? ' ' + dmy(p.date_fin) : '') + '</span>'}</td><td>${btnSuppr('pannes', p)}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">Aucune panne.</td></tr>'}</tbody></table>`;
@@ -279,7 +286,7 @@ VUES.echeances = {
       <label>Coût (DH)<input name="cout" type="number" min="0" step="0.01" inputmode="decimal"></label>
       <p class="full hint" id="ePrev"></p>
       <div class="full row"><button class="btn" type="submit">Enregistrer</button></div></form><p class="msg" id="eMsg"></p></div>` : ''}</div>
-    <div class="card"><h2>Tous les véhicules</h2><p class="hint" style="margin-top:0">Rouge : expiré · orange : moins de ${ALERTE_J} jours · vert : en règle${ecr ? ' · clique une date pour la renouveler' : ''}.</p><div class="scroll" id="eT"></div></div>
+    <div class="card"><h2>Tous les véhicules</h2><p class="hint" style="margin-top:0">Rouge : expiré · orange : moins de ${alerteJ()} jours · vert : en règle${ecr ? ' · clique une date pour la renouveler' : ''}.</p><div class="scroll" id="eT"></div></div>
     ${peutLire('documents') ? '<div class="card"><h2>Historique des renouvellements</h2><div class="scroll" id="eH"></div></div>' : ''}`;
   },
   lier() {
@@ -299,10 +306,10 @@ VUES.echeances = {
     };
   },
   listes() {
-    const E = echeancesListe(), exp = E.filter(x => x.j != null && x.j < 0), sem = E.filter(x => x.j != null && x.j >= 0 && x.j <= ALERTE_J), mois = E.filter(x => x.j != null && x.j > ALERTE_J && x.j <= 30), manq = E.filter(x => x.j == null);
-    $('#eK').innerHTML = kpi('r', 'Expirés', fmt(exp.length), 'véhicule en infraction') + kpi('y', `Dans les ${ALERTE_J} jours`, fmt(sem.length), 'à renouveler maintenant') + kpi('', 'Dans le mois', fmt(mois.length), 'à prévoir') + kpi('', 'Dates manquantes', fmt(manq.length), 'à compléter');
+    const E = echeancesListe(), exp = E.filter(x => x.j != null && x.j < 0), sem = E.filter(x => x.j != null && x.j >= 0 && x.j <= alerteJ()), mois = E.filter(x => x.j != null && x.j > alerteJ() && x.j <= 30), manq = E.filter(x => x.j == null);
+    $('#eK').innerHTML = kpi('r', 'Expirés', fmt(exp.length), 'véhicule en infraction') + kpi('y', `Dans les ${alerteJ()} jours`, fmt(sem.length), 'à renouveler maintenant') + kpi('', 'Dans le mois', fmt(mois.length), 'à prévoir') + kpi('', 'Dates manquantes', fmt(manq.length), 'à compléter');
     const ecr = !!$('#eF');
-    $('#eA').innerHTML = [...exp, ...sem, ...mois].sort((a, b) => a.j - b.j).map(x => `<li style="--c:${x.j < 0 ? 'var(--r)' : x.j <= ALERTE_J ? 'var(--o)' : 'var(--t)'}"${ecr ? ` data-renouv="${esc(x.v.id)}" data-rk="${x.k}" role="button" tabindex="0"` : ''}><b>${esc(x.v.matricule)} — ${esc(x.n)}</b>${x.j < 0 ? `Expiré depuis ${-x.j} j (${dmy(x.d)})` : x.j === 0 ? "Expire aujourd'hui" : `Expire dans ${x.j} j, le ${dmy(x.d)}`}</li>`).join('') || '<li style="--c:var(--t)"><b>Rien à renouveler ce mois-ci</b>Tous les documents saisis sont en règle.</li>';
+    $('#eA').innerHTML = [...exp, ...sem, ...mois].sort((a, b) => a.j - b.j).map(x => `<li style="--c:${x.j < 0 ? 'var(--r)' : x.j <= alerteJ() ? 'var(--o)' : 'var(--t)'}"${ecr ? ` data-renouv="${esc(x.v.id)}" data-rk="${x.k}" role="button" tabindex="0"` : ''}><b>${esc(x.v.matricule)} — ${esc(x.n)}</b>${x.j < 0 ? `Expiré depuis ${-x.j} j (${dmy(x.d)})` : x.j === 0 ? "Expire aujourd'hui" : `Expire dans ${x.j} j, le ${dmy(x.d)}`}</li>`).join('') || '<li style="--c:var(--t)"><b>Rien à renouveler ce mois-ci</b>Tous les documents saisis sont en règle.</li>';
     $('#eT').innerHTML = `<table class="stack"><thead><tr><th>Véhicule</th>${DOCS.map(d => `<th>${esc(d[2])}</th>`).join('')}</tr></thead><tbody>${actifs('vehicules').map(v => `<tr><td>${lienV(v.id)}</td>${DOCS.map(([k, champ]) => !docsOf(v).some(x => x[0] === k) ? '<td style="color:var(--mut)">—</td>' : `<td>${ecr ? `<button type="button" data-renouv="${esc(v.id)}" data-rk="${k}" style="background:none;border:0;padding:0;min-height:0">${tagDate(v[champ], 'À saisir')}</button>` : tagDate(v[champ], 'À saisir')}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="5" class="empty">Aucun véhicule.</td></tr>'}</tbody></table>`;
     const h = $('#eH'); if (h) h.innerHTML = `<table class="stack"><thead><tr><th>Date</th><th>Véhicule</th><th>Document</th><th>Nouvelle fin</th><th>N°</th><th>Organisme</th><th class="n">Coût</th><th></th></tr></thead><tbody>${[...lire('documents')].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60).map(x => `<tr><td>${dmy(x.date)}</td><td>${lienV(x.vehicule_id)}</td><td>${esc(DOCS.find(d => d[0] === x.type)?.[2] || x.type)}</td><td>${dmy(x.fin)}</td><td>${esc(x.numero)}</td><td>${esc(x.organisme)}</td><td class="n">${fmt(x.cout)}</td><td>${btnSuppr('documents', x)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">Aucun renouvellement enregistré.</td></tr>'}</tbody></table>`;
   }
@@ -332,7 +339,7 @@ function ouvrirFiche(id) {
   const mois = []; { let [y, m] = today().slice(0, 7).split('-').map(Number); for (let i = 0; i < 6; i++) { mois.unshift(y + '-' + pad(m)); m--; if (m < 1) { m = 12; y--; } } }
   const mc = mois.map(M => { let k = 0, l = 0; for (const p of arr) if (p.date.startsWith(M) && p._dkm > 0) { k += p._dkm; l += p.litres || 0; } return {M, c: k ? (u === 'h' ? l / k : l / k * 100) : null}; }), mx = Math.max(1, ...mc.map(x => x.c || 0));
   const gY = arr.filter(p => p.date.startsWith(Y)).reduce((a, p) => a + (p.litres || 0) * (p.prix_litre || 0), 0), pY = pn.filter(p => p.date.startsWith(Y)).reduce((a, p) => a + coutPanne(p), 0), uY = pu.filter(p => p.date.startsWith(Y)).reduce((a, p) => a + (num(p.cout) || 0), 0);
-  ouvrir(`<div class="row" style="align-items:flex-start"><div style="margin-right:auto"><h2 style="margin:0">${esc(v.matricule)}</h2><p class="hint" style="margin:4px 0 0">${esc(VTYPES[v.type] || v.type)}${v.marque ? ' · ' + esc(v.marque) : ''}${v.chauffeur_id ? ' · ' + esc(nomDe('chauffeurs', v.chauffeur_id)) : ''}</p></div><button class="btn2 mini" type="button" data-fermer>Fermer</button></div>
+  ouvrir(`<div class="row" style="align-items:flex-start"><div style="margin-inline-end:auto"><h2 style="margin:0">${esc(v.matricule)}</h2><p class="hint" style="margin:4px 0 0">${esc(VTYPES[v.type] || v.type)}${v.marque ? ' · ' + esc(v.marque) : ''}${v.chauffeur_id ? ' · ' + esc(nomDe('chauffeurs', v.chauffeur_id)) : ''}</p></div><button class="btn2 mini" type="button" data-fermer>Fermer</button></div>
   <div class="kpis" style="margin-top:12px">${kpi('', u === 'h' ? 'Heures au compteur' : 'Km actuel', fmt(compteurActuel(id, PB)))}${kpi('y', 'Gazoil ' + Y, fmt(gY) + ' DH')}${peutLire('pannes') ? kpi('r', 'Pannes ' + Y, fmt(pY) + ' DH', pn.filter(p => p.date.startsWith(Y)).length + ' intervention(s)') : ''}${peutLire('pneus') ? kpi('', 'Pneus ' + Y, fmt(uY) + ' DH') : ''}</div>
   <p class="row" style="gap:6px;margin:0 0 12px">${docsOf(v).map(([, champ, n]) => `<span>${esc(n)} : ${tagDate(v[champ])}</span>`).join(' ')}</p>
   ${arr.length ? `<h3>Consommation (${consoU(v)}), 6 derniers mois</h3><div class="bars" style="margin-bottom:14px">${mc.map(x => `<div class="bar"><span>${MOIS[+x.M.slice(5) - 1].slice(0, 4)}. ${x.M.slice(2, 4)}</span><div><span style="width:${(x.c || 0) / mx * 100}%;background:var(--t)"></span></div><span>${x.c ? fmt(x.c, 1) : '—'}</span></div>`).join('')}</div>` : ''}

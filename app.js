@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.5.0';
+const VERSION = '2.0.0';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -25,19 +25,21 @@ const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx
 const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 const moisLbl = m => MOIS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
 const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return isoDate(d); };
-function say(el, t, ok) { const m = $(el); if (!m) return; m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); if (ok) setTimeout(() => { if (m.textContent === t) m.textContent = ''; }, 5000); }
+let garde = 0; // laisse le message de confirmation visible quand la saisie part au serveur
+function say(el, t, ok) { const m = $(el); if (!m) return; m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); if (ok) garde = Date.now() + 4000; if (ok) setTimeout(() => { if (m.textContent === t) m.textContent = ''; }, 5000); }
 
 /* ---------- rôles ---------- */
 const ROLES = {
-  admin: {l: 'Administrateur', tabs: ['accueil', 'flotte', 'production', 'machines', 'demandes', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc', 'reglages', 'comptes']},
-  patron: {l: 'Patron', tabs: ['accueil', 'flotte', 'production', 'machines', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc'], ro: true},
-  bureau: {l: 'Bureau', tabs: ['accueil', 'flotte', 'gazoil', 'atelier', 'pneus', 'echeances', 'magasin', 'parc', 'production', 'machines', 'reglages']},
-  chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'machines', 'demandes', 'reglages']},
+  admin: {l: 'Administrateur', tabs: ['accueil', 'production', 'lots', 'machines', 'demandes', 'stock', 'livraisons', 'commandes', 'clients', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'rapports', 'couts', 'journal', 'reglages', 'comptes', 'sauvegarde']},
+  patron: {l: 'Patron', tabs: ['accueil', 'production', 'lots', 'machines', 'stock', 'livraisons', 'commandes', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'rapports', 'couts', 'journal'], ro: true},
+  bureau: {l: 'Bureau', tabs: ['accueil', 'stock', 'livraisons', 'commandes', 'clients', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'production', 'lots', 'machines', 'rapports', 'couts', 'journal', 'reglages']},
+  chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'lots', 'machines', 'demandes', 'stock', 'livraisons', 'rapports', 'reglages']},
   chef_equipe: {l: "Chef d'équipe", tabs: ['production', 'machines', 'demandes']},
   pompiste: {l: 'Pompiste', tabs: ['gazoil', 'parc']},
   magasinier: {l: 'Magasinier', tabs: ['magasin', 'machines', 'atelier', 'pneus', 'parc']}
 };
-const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', machines: 'Machines', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
+const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', machines: 'Machines', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes', lots: 'Lots', stock: 'Stocks', livraisons: 'Livraisons', commandes: 'Commandes', clients: 'Clients', frais: 'Dépenses', rapports: 'Rapports', couts: 'Coûts', journal: 'Historique', sauvegarde: 'Sauvegarde'};
+const GROUPES = [['Accueil', ['accueil']], ['Usine', ['production', 'lots', 'machines', 'demandes']], ['Ventes', ['stock', 'livraisons', 'commandes', 'clients']], ['Magasin', ['magasin']], ['Flotte', ['flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc']], ['Gestion', ['rapports', 'couts', 'journal', 'reglages', 'comptes', 'sauvegarde']]];
 const PROD_LIRE = ['admin', 'bureau', 'patron', 'chef_production', 'chef_equipe'];
 // tables lues selon le rôle (doit suivre les règles du serveur)
 const LIRE = {
@@ -54,6 +56,10 @@ const LIRE = {
   prod_argile: PROD_LIRE, prod_faconnage: PROD_LIRE, prod_sechage: PROD_LIRE, prod_cuisson: PROD_LIRE,
   prod_energie: PROD_LIRE, prod_arrets: [...PROD_LIRE, 'magasinier'],
   prod_stock: ['admin', 'bureau', 'patron', 'chef_production'],
+  prod_controles: PROD_LIRE,
+  clients: ['admin', 'bureau', 'patron', 'chef_production'], commandes: ['admin', 'bureau', 'patron', 'chef_production'],
+  livraisons: ['admin', 'bureau', 'patron', 'chef_production', 'pompiste'],
+  frais: ['admin', 'bureau', 'patron'], couts: ['admin', 'bureau', 'patron'],
   pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
   machine_pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
   stock_mouvements: ['admin', 'bureau', 'patron', 'magasinier'],
@@ -68,12 +74,14 @@ const ECRIRE = {
   prod_argile: ['admin', 'chef_production', 'chef_equipe'], prod_faconnage: ['admin', 'chef_production', 'chef_equipe'],
   prod_sechage: ['admin', 'chef_production', 'chef_equipe'], prod_cuisson: ['admin', 'chef_production', 'chef_equipe'],
   prod_energie: ['admin', 'chef_production', 'chef_equipe'], prod_arrets: ['admin', 'chef_production', 'chef_equipe'],
-  prod_stock: ['admin', 'chef_production'],
+  prod_stock: ['admin', 'chef_production'], prod_controles: ['admin', 'chef_production', 'chef_equipe'],
+  clients: ['admin', 'bureau'], commandes: ['admin', 'bureau'], livraisons: ['admin', 'bureau', 'chef_production'], frais: ['admin', 'bureau'], couts: ['admin', 'bureau'],
   pieces: ['admin', 'bureau', 'magasinier'], stock_mouvements: ['admin', 'bureau', 'magasinier'],
   machine_pieces: ['admin', 'magasinier', 'chef_production'],
   demandes_pieces: ['admin', 'chef_production', 'chef_equipe']
 };
-const DATEES = ['pleins', 'pannes', 'cuve_mouvements', 'prod_argile', 'prod_faconnage', 'prod_sechage', 'prod_cuisson', 'prod_energie', 'demandes_pieces']; // prod_arrets : tout l'historique
+// limitées aux 400 derniers jours ; tout ce qui sert à un stock ou à un historique est chargé en entier
+const DATEES = ['prod_argile', 'prod_faconnage', 'prod_controles', 'demandes_pieces'];
 const peutLire = t => (LIRE[t] || []).includes(S.role);
 const peutEcrire = t => (ECRIRE[t] || []).includes(S.role);
 
@@ -96,7 +104,7 @@ function rows(t) {
   const m = new Map((S.d[t] || []).map(r => [r.id, r]));
   for (const o of S.ops) {
     if (o.t !== t) continue;
-    if (o.op === 'insert') m.set(o.row.id, {...o.row, _attente: 1});
+    if (o.op === 'insert') m.set(o.row.id, {saisi_le: new Date(o.le).toISOString(), saisi_par: S.user?.id, ...o.row, _attente: 1});
     else if (o.op === 'delete') m.delete(o.id);
     else if (m.has(o.id)) m.set(o.id, {...m.get(o.id), ...o.patch, _attente: 1});
   }
@@ -152,15 +160,16 @@ async function flush() {
       S.ops.shift();
       await KV.set('ops', S.ops);
     }
-  } finally { flushing = false; VC = {}; await KV.set('cache', S.d); netUI(); render(); if (aRecharger) { aRecharger = false; setTimeout(synchroniser, 500); } }
+  } finally { flushing = false; VC = {}; await KV.set('cache', S.d); netUI(); render(); if (aRecharger) { aRecharger = false; setTimeout(() => synchroniser(), 500); } }
 }
 let aRecharger = false;
 
 /* ---------- chargement depuis le serveur ---------- */
-async function tirer(t) {
+async function tirer(t, depuis) {
   const out = [];
   for (let i = 0; ; i += 1000) {
     let q = sb.from(t).select('*');
+    if (depuis) q = q.gte('maj_le', depuis);
     if (DATEES.includes(t)) q = q.gte('date', daysAgo(400));
     const {data, error} = await q.order(t === 'reglages' ? 'cle' : 'id').range(i, i + 999);
     if (error) throw error;
@@ -169,17 +178,30 @@ async function tirer(t) {
   }
   return out;
 }
+// repère : dernière ligne reçue moins 2 minutes (une saisie peut arriver au serveur avec un léger retard)
+const repere = L => { let m = ''; for (const r of L) if (r.maj_le > m) m = r.maj_le; return m ? new Date(new Date(m) - 12e4).toISOString() : null; };
 let pulling = false;
-async function synchroniser() {
+async function synchroniser(complet) {
   if (pulling || !navigator.onLine || !S.user) return;
   pulling = true;
+  let change = false;
   try {
     await flush();
-    const d = {};
-    let ok = 0;
-    for (const t of Object.keys(LIRE)) if (peutLire(t)) { try { d[t] = await tirer(t); ok++; } catch (e) { if (estReseau(e)) throw e; console.warn(t, e); d[t] = S.d[t] || []; } }
+    // une fois par jour (ou changement de rôle), tout est relu ; sinon seulement ce qui a changé
+    const cle = today() + '|' + S.role + '|' + VERSION, tout = complet === true || S.complet !== cle, d = {};
+    let ok = true;
+    for (const t of Object.keys(LIRE)) if (peutLire(t)) {
+      const cleL = t === 'reglages' ? 'cle' : 'id', avant = S.d[t] || [], dep = !tout && S.d[t] ? repere(avant) : null;
+      try {
+        const L = await tirer(t, dep);
+        if (dep) { const m = new Map(avant.map(r => [r[cleL], r])); for (const r of L) { if (m.get(r[cleL])?.maj_le !== r.maj_le) change = true; m.set(r[cleL], r); } d[t] = [...m.values()]; }
+        else { d[t] = L; if (L.length || avant.length) change = true; }
+      } catch (e) { if (estReseau(e)) throw e; console.warn(t, e); d[t] = avant; ok = false; }
+    }
     S.d = d; VC = {}; S.synchro = new Date().toISOString();
-    await KV.set('cache', S.d); await KV.set('synchro', S.synchro);
+    if (tout && ok) { S.complet = cle; await KV.set('complet', cle); }
+    if (change || tout) await KV.set('cache', S.d);
+    await KV.set('synchro', S.synchro);
   } catch (e) { if (!estReseau(e)) console.warn(e); }
   finally { pulling = false; netUI(); render(); }
 }
@@ -200,12 +222,12 @@ async function demarrer(user) {
   const ancien = await KV.get('user');
   if (ancien && ancien !== user.id) await KV.clear(); // autre personne sur cet appareil
   await KV.set('user', user.id);
-  S.d = (await KV.get('cache')) || {}; S.ops = (await KV.get('ops')) || []; S.echecs = (await KV.get('echecs')) || []; S.synchro = await KV.get('synchro');
+  S.d = (await KV.get('cache')) || {}; S.ops = (await KV.get('ops')) || []; S.echecs = (await KV.get('echecs')) || []; S.synchro = await KV.get('synchro'); S.complet = await KV.get('complet');
   await chargerProfil();
   if (!S.role) { await sb.auth.signOut().catch(() => {}); montrerLogin("Ce compte n'a pas accès à l'application (bloqué ou sans rôle). Contacte l'administrateur."); return; }
   $('#login').hidden = true; $('#hdr').hidden = false;
   $('#who').textContent = S.profil.nom + ' · ' + ROLES[S.role].l;
-  $('#nav').innerHTML = ROLES[S.role].tabs.map(t => `<a href="#${t}">${TABN[t]}</a>`).join('');
+  
   VC = {}; route(); netUI();
   synchroniser();
 }
@@ -241,8 +263,21 @@ function route() {
   let t = location.hash.slice(1);
   if (!tabs.includes(t)) t = tabs[0];
   S.tab = t;
-  $$('#nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + t));
+  dessinerMenu(tabs, t);
   render(true);
+}
+const GR = {}; // dernier onglet ouvert dans chaque groupe
+function dessinerMenu(tabs, t) {
+  const lien = (x, l, on) => `<a href="#${x}"${on ? ' aria-current="page"' : ''}>${esc(l)}</a>`;
+  let h;
+  if (tabs.length <= 5) h = `<div class="sub">${tabs.map(x => lien(x, TABN[x], x === t)).join('')}</div>`;
+  else {
+    const G = GROUPES.map(([n, L]) => [n, L.filter(x => tabs.includes(x))]).filter(g => g[1].length), g = G.find(x => x[1].includes(t));
+    GR[g[0]] = t;
+    h = `<div class="grp">${G.map(([n, L]) => lien(L.includes(GR[n]) ? GR[n] : L[0], n, n === g[0])).join('')}</div>${g[1].length > 1 ? `<div class="sub">${g[1].map(x => lien(x, TABN[x], x === t)).join('')}</div>` : ''}`;
+  }
+  const nav = $('#nav'); nav.innerHTML = h; nav.classList.toggle('groupes', tabs.length > 5); document.body.classList.toggle('bas', tabs.length > 5);
+  for (const c of nav.querySelectorAll('[aria-current]')) { const p = c.parentElement; p.scrollLeft = c.offsetLeft - p.offsetLeft - (p.clientWidth - c.offsetWidth) / 2; }
 }
 addEventListener('hashchange', route);
 
@@ -268,10 +303,10 @@ function dessiner() {
   if (!S.role) return;
   const main = $('#main');
   // ne pas redessiner pendant une saisie (sauf changement d'onglet)
-  if (!forcer && ((main.contains(document.activeElement) && document.activeElement.matches('input,select,textarea')) || $('#dF')?.machine_id.value || $('#pF')?.machine_id?.value)) { majListes(); return; }
+  if (!forcer && (Date.now() < garde || (main.contains(document.activeElement) && document.activeElement.matches('input,select,textarea')) || $('#dF')?.machine_id.value || $('#pF')?.machine_id?.value)) { majListes(); return; }
   forcer = false;
   const vue = VUES[S.tab];
-  main.innerHTML = vue ? vue.html() : '';
+  main.innerHTML = (S.tab !== 'accueil' && S.tab === ROLES[S.role].tabs[0] ? carteATraiter() : '') + (vue ? vue.html() : '');
   vue?.lier?.();
   majListes();
 }
@@ -294,28 +329,36 @@ document.addEventListener('click', async e => {
    CALCULS PRODUCTION
    ===================================================================== */
 function sommer(t, filtre, champ = 'quantite') { return rows(t).filter(filtre).reduce((a, r) => a + (num(r[champ]) || 0), 0); }
-function stockFinis() {
-  const ev = [];
-  for (const r of rows('prod_cuisson')) if (r.mouvement === 'defournement') ev.push({d: r.date, at: r.saisi_le || '', p: r.produit_id, k: 'in', q: (r.quantite || 0) - (r.casse || 0)});
-  for (const r of rows('prod_stock')) ev.push({d: r.date, at: r.saisi_le || '', p: r.produit_id, k: r.mouvement, q: r.quantite || 0});
+// stock par produit et par qualité : défournement + inventaires − sorties − bons chargés + retours
+function stockDetail() {
+  const ev = [], s = {};
+  for (const r of rows('prod_cuisson')) if (r.mouvement === 'defournement') {
+    const de = r.declassees || 0;
+    ev.push({d: r.date, at: r.saisi_le || '', p: r.produit_id, ql: 'conforme', k: 'in', q: (r.quantite || 0) - (r.casse || 0) - de});
+    if (de) ev.push({d: r.date, at: r.saisi_le || '', p: r.produit_id, ql: 'declasse', k: 'in', q: de});
+  }
+  for (const r of rows('prod_stock')) ev.push({d: r.date, at: r.saisi_le || '', p: r.produit_id, ql: r.qualite || 'conforme', k: r.mouvement, q: r.quantite || 0});
+  for (const b of rows('livraisons')) if (['charge', 'livre'].includes(b.statut)) for (const l of b.lignes || []) ev.push({d: b.date, at: b.charge_le || b.saisi_le || '', p: l.produit_id, ql: l.qualite || 'conforme', k: 'out', q: (l.q || 0) + (l.casse || 0) - (l.retour || 0)});
   ev.sort((a, b) => a.d.localeCompare(b.d) || String(a.at).localeCompare(String(b.at)));
-  const s = {};
-  for (const e of ev) { s[e.p] = s[e.p] || 0; if (e.k === 'in') s[e.p] += e.q; else if (e.k === 'inventaire') s[e.p] = e.q; else s[e.p] -= e.q; }
+  for (const e of ev) { const x = s[e.p] ??= {conforme: 0, declasse: 0}; if (e.k === 'in') x[e.ql] += e.q; else if (e.k === 'inventaire') x[e.ql] = e.q; else x[e.ql] -= e.q; }
   return s;
 }
+function stockFinis() { const o = {}; for (const [p, x] of Object.entries(stockDetail())) o[p] = x.conforme + x.declasse; return o; }
 function enCours() {
   const sech = {}, four = {};
   for (const r of rows('prod_sechage')) { sech[r.produit_id] = (sech[r.produit_id] || 0) + (r.mouvement === 'entree' ? (r.quantite || 0) - (r.casse || 0) : -(r.quantite || 0) - (r.casse || 0)); }
   for (const r of rows('prod_cuisson')) { four[r.produit_id] = (four[r.produit_id] || 0) + (r.mouvement === 'enfournement' ? (r.quantite || 0) : -(r.quantite || 0)); }
   return {sech, four};
 }
+// pref : '2026-12', '2026-12-24' ou une fonction de filtre
 function statsPeriode(pref) {
-  const f = r => r.date.startsWith(pref);
+  const f = typeof pref === 'function' ? pref : r => r.date.startsWith(pref);
   const fac = sommer('prod_faconnage', f), facC = sommer('prod_faconnage', f, 'casse');
   const sechC = sommer('prod_sechage', f, 'casse');
   const enf = sommer('prod_cuisson', r => f(r) && r.mouvement === 'enfournement');
   const def = sommer('prod_cuisson', r => f(r) && r.mouvement === 'defournement');
-  const cuiC = sommer('prod_cuisson', r => f(r), 'casse');
+  const cuiC = sommer('prod_cuisson', r => f(r), 'casse'), dec = sommer('prod_cuisson', f, 'declassees'), sechE = sommer('prod_sechage', r => f(r) && r.mouvement === 'entree'), sechS = sommer('prod_sechage', r => f(r) && r.mouvement === 'sortie');
+  const kwh = sommer('prod_energie', r => f(r) && r.combustible === 'electricite' && r.mouvement === 'consommation', 'quantite_kg'), eau = sommer('prod_energie', r => f(r) && r.combustible === 'eau' && r.mouvement === 'consommation', 'quantite_kg');
   const coke = sommer('prod_energie', r => f(r) && r.combustible === 'coke' && r.mouvement === 'consommation', 'quantite_kg');
   const grig = sommer('prod_energie', r => f(r) && r.combustible === 'grignon' && r.mouvement === 'consommation', 'quantite_kg');
   const argT = sommer('prod_argile', f, 'tonnes'), argV = sommer('prod_argile', f, 'voyages');
@@ -323,7 +366,7 @@ function statsPeriode(pref) {
   for (const r of rows('prod_arrets')) { if (!f(r)) continue; const fin = r.fin ? new Date(r.fin) : null; const m = fin ? Math.max(0, (fin - new Date(r.debut)) / 60000) : 0; arretMin += m; parMachine[r.machine_id] = (parMachine[r.machine_id] || 0) + m; }
   const casseTot = facC + sechC + cuiC;
   const bonnes = def - cuiC;
-  return {fac, facC, sechC, enf, def, cuiC, bonnes, coke, grig, argT, argV, arretMin, parMachine, casseTot, tauxCasse: fac + 0 > 0 ? casseTot / (fac + facC) : null, cokeParMille: bonnes > 0 ? coke / bonnes * 1000 : null};
+  return {dec, sechE, sechS, kwh, eau, conformes: bonnes - dec, fac, facC, sechC, enf, def, cuiC, bonnes, coke, grig, argT, argV, arretMin, parMachine, casseTot, tauxCasse: fac + 0 > 0 ? casseTot / (fac + facC) : null, cokeParMille: bonnes > 0 ? coke / bonnes * 1000 : null};
 }
 const machineOpts = (vide = '— Choisir —') => `<option value="">${esc(vide)}</option>` + [...new Set(actifs('machines').map(m => m.etape || 'Autre'))].map(e => `<optgroup label="${esc(e)}">${actifs('machines').filter(m => (m.etape || 'Autre') === e).map(m => `<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</optgroup>`).join('');
 const duree = m => m >= 60 ? Math.floor(m / 60) + ' h ' + pad(Math.round(m % 60)) : Math.round(m) + ' min';
@@ -337,7 +380,7 @@ const VUES = {};
 VUES.accueil = {
   html() {
     const M = today().slice(0, 7), J = today();
-    let h = '';
+    let h = carteATraiter(true);
     if (peutLire('prod_faconnage')) {
       const m = statsPeriode(M), j = statsPeriode(J), st = stockFinis(), stTot = Object.values(st).reduce((a, b) => a + b, 0);
       h += `<h2 style="margin:4px 0 12px">Production · ${esc(moisLbl(M))}</h2><div class="kpis">
@@ -350,6 +393,7 @@ VUES.accueil = {
         ${kpi('', 'Grignon séchoir', fmt(m.grig / 1000, 1) + ' t', 'ce mois')}
         ${kpi(m.arretMin > 0 ? 'r' : '', 'Arrêts machines', duree(m.arretMin), 'ce mois')}
       </div>
+      ${carteObjectifs(M, m)}${carteFlux(m)}
       <div class="grid2"><div class="card"><h2>Par produit (ce mois)</h2><div class="scroll"><table class="stack"><thead><tr><th>Produit</th><th class="n">Façonnées</th><th class="n">Sorties four</th><th class="n">Casse four</th><th class="n">Stock</th></tr></thead><tbody>
       ${actifs('produits').map(p => { const f = r => r.date.startsWith(M) && r.produit_id === p.id; const fa = sommer('prod_faconnage', f), de = sommer('prod_cuisson', r => f(r) && r.mouvement === 'defournement'), ca = sommer('prod_cuisson', f, 'casse'); return `<tr><td><b>${esc(p.code)}</b> ${esc(p.dimensions)}</td><td class="n">${fmt(fa)}</td><td class="n">${fmt(de)}</td><td class="n">${de ? fmt(ca / de * 100, 1) + ' %' : '—'}</td><td class="n">${fmt(st[p.id] || 0)}</td></tr>`; }).join('')}
       </tbody></table></div></div>
@@ -382,8 +426,8 @@ function statsEquipes(M) {
 function carteEquipes() {
   const M = S.eqM || today().slice(0, 7), E = statsEquipes(M), T = E.filter(x => x.id && x.moy != null), mx = Math.max(1, ...E.map(x => x.moy || 0));
   const vide = !E.some(x => x.fac || x.cas || x.casSuite || x.arrets);
-  return `<div class="card"><div class="row" style="margin-bottom:12px"><h2 style="margin:0 auto 0 0">Comparaison des équipes</h2><select id="eqM" style="max-width:200px" aria-label="Mois">${moisOpts(M)}</select></div>
-  ${vide ? '<p class="empty">Aucune saisie des équipes ce mois-là.</p>' : `<h3>Briques façonnées par jour travaillé</h3><div class="bars" style="margin-bottom:16px">${E.filter(x => x.moy != null).map(x => `<div class="bar"><span>${esc(x.nom)}</span><div><span style="width:${x.moy / mx * 100}%;background:var(--y)"></span></div><span>${fmt(x.moy)}</span></div>`).join('') || '<p class="empty">Aucun façonnage saisi.</p>'}</div>
+  return `<div class="card"><div class="row" style="margin-bottom:12px"><h2 style="margin:0;margin-inline-end:auto">Comparaison des équipes</h2><select id="eqM" style="max-width:200px" aria-label="Mois">${moisOpts(M)}</select></div>
+  ${vide ? '<p class="empty">Aucune saisie des équipes ce mois-là.</p>' : `<h3>Briques façonnées par jour travaillé</h3><div class="bars" style="margin-bottom:16px">${E.filter(x => x.moy != null).map(x => `<div class="bar"><span>${esc(x.nom)}</span><div><span style="width:${x.moy / mx * 100}%;background:var(--y)"></span></div><span>${fmt(x.moy)}${byId('equipes', x.id)?.objectif_jour ? ` / ${fmt(byId('equipes', x.id).objectif_jour)}` : ''}</span></div>`).join('') || '<p class="empty">Aucun façonnage saisi.</p>'}</div>
   <div class="scroll"><table class="stack"><thead><tr><th>Équipe</th><th class="n">Façonnées</th><th class="n">Jours</th><th class="n">Casse façonnage</th><th class="n">Casse séchage et four</th><th class="n">Arrêts</th><th class="n">Temps d'arrêt</th></tr></thead><tbody>${E.map(x => `<tr><td><b>${esc(x.nom)}</b>${T.length > 1 && x === T[0] ? ' <span class="tag t">1re</span>' : ''}</td><td class="n">${fmt(x.fac)}</td><td class="n">${x.jours.size}</td><td class="n">${fmt(x.cas)}${x.taux != null ? ` (${fmt(x.taux, 1)} %)` : ''}</td><td class="n">${fmt(x.casSuite)}</td><td class="n">${x.arrets}</td><td class="n">${dureeL(x.min)}</td></tr>`).join('')}</tbody></table></div>
   <p class="hint" style="margin-top:12px">La casse et les arrêts sont comptés pour l'équipe qui les a saisis, même si la cause vient d'une autre équipe.</p>`}</div>`;
 }
@@ -401,7 +445,10 @@ function cuveStock() {
 
 /* ---------- Production ---------- */
 const CAUSES = ['Panne mécanique', 'Panne électrique', "Manque d'argile", 'Coupure de courant', 'Entretien', 'Réglage', 'Autre'];
-const PTABS = [['faconnage', 'Façonnage'], ['sechage', 'Séchage'], ['cuisson', 'Four'], ['energie', 'Énergie'], ['arrets', 'Arrêts'], ['argile', 'Argile'], ['stock', 'Stock']];
+const ETAPES_Q = ['Argile', 'Mélange', 'Façonnage', 'Séchage', 'Cuisson', 'Produit fini'];
+const DEFAUTS = ['Fissure', 'Déformation', 'Éclat', 'Cassure', 'Mauvaises dimensions', 'Mal cuite', 'Trop cuite', 'Humidité trop forte', 'Autre'];
+const UNITE_E = {coke: 'kg', grignon: 'kg', electricite: 'kWh', eau: 'm³'}, NOM_E = {coke: 'Coke', grignon: 'Grignon', electricite: 'Électricité', eau: 'Eau'};
+const PTABS = [['faconnage', 'Façonnage'], ['sechage', 'Séchage'], ['cuisson', 'Four'], ['energie', 'Énergie'], ['arrets', 'Arrêts'], ['controles', 'Qualité'], ['argile', 'Argile'], ['stock', 'Stock']];
 function equipeDuMoment() {
   const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), mn = t => { if (!t) return null; const [h, mi] = t.split(':').map(Number); return h * 60 + mi; };
   for (const e of actifs('equipes')) { const a = mn(e.debut), b = mn(e.fin); if (a == null || b == null) continue; if (a <= b ? (m >= a && m < b) : (m >= a || m < b)) return e.id; }
@@ -417,21 +464,23 @@ VUES.production = {
     if (S.role === 'chef_equipe' && !S.profil.equipe_id) return '<p class="hint"><b>Aucune équipe n’est liée à ton compte.</b> Demande à l’administrateur de te mettre dans une équipe.</p>';
     const champDate = `<label>Date<input name="date" type="date" required value="${today()}"></label>`;
     const champEq = `<label>Équipe<select name="equipe_id" ${S.role === 'chef_equipe' ? '' : ''} required>${equipeOpts()}</select></label>`;
+    const champLot = `<label>Lot (facultatif)<select name="lot"><option value="">— Non précisé —</option></select></label>`;
     const champProd = `<label>Produit<select name="produit_id" required>${produitOpts()}</select></label>`;
     const F = {
-      faconnage: `${champDate}${champEq}${champProd}<label>Briques façonnées<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label class="full">Remarque<input name="remarque"></label>`,
-      sechage: `${champDate}${champEq}<label>Mouvement<select name="mouvement"><option value="entree">Entrée au séchoir</option><option value="sortie">Sortie du séchoir</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label class="full">Remarque<input name="remarque"></label>`,
-      cuisson: `${champDate}${champEq}<label>Four<select name="four_id">${opts(actifs('fours'), f => f.id, f => f.nom, null)}</select></label><label>Mouvement<select name="mouvement"><option value="enfournement">Enfournement</option><option value="defournement">Défournement</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label>Température (°C)<input name="temperature" type="number" step="1" inputmode="numeric"></label><label class="full">Remarque<input name="remarque"></label>`,
-      energie: `${champDate}${champEq}<label>Combustible<select name="combustible"><option value="coke">Coke (four)</option><option value="grignon">Grignon (chaudière séchoir)</option></select></label><label>Mouvement<select name="mouvement"><option value="consommation">Consommation</option><option value="reception">Réception (livraison)</option></select></label><label>Quantité (kg)<input name="quantite_kg" type="number" min="0" step="1" inputmode="numeric" required></label><label class="recOnly" hidden>Prix (DH / tonne)<input name="prix_tonne" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="recOnly" hidden>Fournisseur<input name="fournisseur"></label><label class="recOnly" hidden>N° bon<input name="bon"></label><label class="full">Remarque<input name="remarque"></label>`,
+      faconnage: `${champDate}${champEq}${champProd}<label>Briques façonnées<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label>Lot<input name="lot" maxlength="40" placeholder="Rempli tout seul"></label><label class="full">Remarque<input name="remarque"></label>`,
+      sechage: `${champDate}${champEq}<label>Mouvement<select name="mouvement"><option value="entree">Entrée au séchoir</option><option value="sortie">Sortie du séchoir</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label>${champLot}<label class="full">Remarque<input name="remarque"></label>`,
+      cuisson: `${champDate}${champEq}<label>Four<select name="four_id">${opts(actifs('fours'), f => f.id, f => f.nom, null)}</select></label><label>Mouvement<select name="mouvement"><option value="enfournement">Enfournement</option><option value="defournement">Défournement</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label class="defOnly" hidden>2e choix (déclassées)<input name="declassees" type="number" min="0" step="1" inputmode="numeric" value="0"></label>${champLot}<label>Température (°C)<input name="temperature" type="number" step="1" inputmode="numeric"></label><label class="full">Remarque<input name="remarque"></label>`,
+      energie: `${champDate}${champEq}<label>Combustible<select name="combustible"><option value="coke">Coke (four)</option><option value="grignon">Grignon (chaudière séchoir)</option><option value="electricite">Électricité</option><option value="eau">Eau</option></select></label><label>Mouvement<select name="mouvement"><option value="consommation">Consommation</option><option value="reception">Réception (livraison)</option><option value="inventaire">Inventaire (quantité mesurée)</option></select></label><label><span id="enU">Quantité (kg)</span><input name="quantite_kg" type="number" min="0" step="1" inputmode="numeric" required></label><label class="recOnly" hidden>Prix (DH / tonne)<input name="prix_tonne" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="recOnly" hidden>Fournisseur<input name="fournisseur"></label><label class="recOnly" hidden>N° bon<input name="bon"></label><label class="full">Remarque<input name="remarque"></label>`,
       arrets: `${champDate}${champEq}<label>Machine<select name="machine_id" required><option value="">— Choisir —</option>${[...new Set(actifs('machines').map(m => m.etape || 'Autre'))].map(e => `<optgroup label="${esc(e)}">${actifs('machines').filter(m => (m.etape || 'Autre') === e).map(m => `<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Début<input name="debut" type="time" required></label><label>Fin<input name="fin" type="time"></label><label>Cause<select name="cause">${CAUSES.map(c => `<option>${esc(c)}</option>`).join('')}</select></label><label class="full">Quelle panne ?<input name="panne" maxlength="80" placeholder="Ex : courroie cassée"></label><div class="full aide" id="pH"></div><label class="full">Description<input name="description"></label>`,
       argile: `${champDate}${champEq}<label>Carrière<input name="carriere" list="carL"></label><label>Camion<select name="vehicule_id">${opts(actifs('vehicules').filter(v => ['camion', 'tracteur'].includes(v.type)), v => v.id, v => v.matricule, '— Aucun / inconnu —')}</select></label><label>Voyages<input name="voyages" type="number" min="0" step="1" inputmode="numeric"></label><label>Tonnes<input name="tonnes" type="number" min="0" step="0.1" inputmode="decimal"></label><label class="full">Remarque<input name="remarque"></label><datalist id="carL">${[...new Set(rows('prod_argile').map(r => r.carriere).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>`,
-      stock: `${champDate}<label>Mouvement<select name="mouvement"><option value="sortie">Sortie (vente / livraison)</option><option value="casse">Casse au stock</option><option value="inventaire">Inventaire (quantité comptée)</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label class="full">Motif<input name="motif"></label>`
+      stock: `${champDate}<label>Mouvement<select name="mouvement"><option value="sortie">Sortie sans bon de livraison</option><option value="casse">Casse au stock</option><option value="inventaire">Inventaire (quantité comptée)</option></select></label>${champProd}<label>Qualité<select name="qualite"><option value="conforme">1er choix</option><option value="declasse">2e choix</option></select></label><label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label class="full">Motif<input name="motif"></label>`,
+      controles: `${champDate}${champEq}<label>Étape<select name="etape">${ETAPES_Q.map(x => `<option>${x}</option>`).join('')}</select></label><label>Produit<select name="produit_id">${opts(actifs('produits'), p => p.id, p => p.code + ' · ' + p.dimensions, '— Aucun —')}</select></label>${champLot}<label>Température (°C)<input name="temperature" type="number" step="0.1" inputmode="decimal"></label><label>Humidité (%)<input name="humidite" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label><label>Briques contrôlées<input name="nb_controles" type="number" min="0" step="1" inputmode="numeric"></label><label>Avec défaut<input name="nb_defauts" type="number" min="0" step="1" inputmode="numeric"></label><label>Défaut principal<select name="defaut">${opts(DEFAUTS, x => x, x => x, '— Aucun —')}</select></label><label>Résultat<select name="conforme"><option value="oui">Conforme</option><option value="non">Non conforme</option></select></label><label class="full">Action corrective<input name="action" placeholder="Ce qui a été fait ou réglé"></label>`
     };
     return `<div class="seg">${tabs.map(([kk, l]) => `<button type="button" data-ptab="${kk}" aria-pressed="${kk === k}">${l}</button>`).join('')}</div>
       <div class="kpis" id="pK"></div>
       <div class="grid2">
         ${ecr ? `<div class="card"><h2>${esc(PTABS.find(x => x[0] === k)[1])} : nouvelle saisie</h2><form class="form" id="pF" autocomplete="off">${F[k]}<div class="full row"><button class="btn" type="submit">Enregistrer</button></div></form><p class="msg" id="pMsg"></p></div>` : ''}
-        <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0 auto 0 0">Saisies du</h2><input type="date" id="pDate" value="${esc(S.prodDate)}" style="max-width:180px" aria-label="Jour affiché"></div><div class="scroll" id="pL"></div></div>
+        <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;margin-inline-end:auto">Saisies du</h2><input type="date" id="pDate" value="${esc(S.prodDate)}" style="max-width:180px" aria-label="Jour affiché"></div><div class="scroll" id="pL"></div></div>
       </div>`;
   },
   lier() {
@@ -442,40 +491,53 @@ VUES.production = {
     if (f.debut && !f.debut.value) f.debut.value = pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
     if (S.prodTab === 'arrets') brancherPanne(f, $('#pH'));
     const rec = () => $$('#pF .recOnly').forEach(x => x.hidden = f.mouvement?.value !== 'reception');
-    if (S.prodTab === 'energie') { f.mouvement.onchange = rec; rec(); }
+    if (S.prodTab === 'energie') {
+      const en = () => { const res = ['electricite', 'eau'].includes(f.combustible.value); $('#enU').textContent = `Quantité (${UNITE_E[f.combustible.value]})`; for (const o of f.mouvement.options) o.hidden = o.disabled = res && o.value !== 'consommation'; if (res) f.mouvement.value = 'consommation'; rec(); };
+      f.mouvement.onchange = en; f.combustible.onchange = en; en();
+    }
+    if (S.prodTab === 'faconnage') { const lot = () => { if (!f.lot.dataset.main) f.lot.value = codeLot(f.produit_id.value, f.date.value); }; f.lot.oninput = () => { f.lot.dataset.main = f.lot.value ? '1' : ''; }; f.produit_id.onchange = f.date.onchange = lot; lot(); }
+    if (['sechage', 'cuisson', 'controles'].includes(S.prodTab)) {
+      const lots = () => { const m = f.mouvement?.value, L = lotsOuverts(f.produit_id.value, S.prodTab, m), v = f.lot.value; f.lot.innerHTML = '<option value="">— Non précisé —</option>' + L.map(x => `<option value="${esc(x.lot)}">${esc(x.lot)}${x.reste != null ? ' · ' + fmt(x.reste) : ''}</option>`).join(''); f.lot.value = L.some(x => x.lot === v) ? v : ''; $$('#pF .defOnly').forEach(x => x.hidden = m !== 'defournement'); };
+      f.produit_id.onchange = lots; if (f.mouvement) f.mouvement.onchange = lots; lots();
+    }
     f.onsubmit = async e => {
       e.preventDefault();
       const k = S.prodTab, t = 'prod_' + k, v = n => f[n]?.value?.trim() ?? '';
       const row = {date: v('date')};
       if (f.equipe_id) row.equipe_id = v('equipe_id') || null;
-      if (k === 'faconnage') Object.assign(row, {produit_id: v('produit_id'), quantite: num(v('quantite')), casse: num(v('casse')) || 0, remarque: v('remarque')});
-      if (k === 'sechage') Object.assign(row, {mouvement: v('mouvement'), produit_id: v('produit_id'), quantite: num(v('quantite')), casse: num(v('casse')) || 0, remarque: v('remarque')});
-      if (k === 'cuisson') Object.assign(row, {four_id: v('four_id') || null, mouvement: v('mouvement'), produit_id: v('produit_id'), quantite: num(v('quantite')), casse: num(v('casse')) || 0, temperature: num(v('temperature')), remarque: v('remarque')});
-      if (k === 'energie') Object.assign(row, {combustible: v('combustible'), usage: v('combustible') === 'coke' ? 'four' : 'sechoir', mouvement: v('mouvement'), quantite_kg: num(v('quantite_kg')), prix_tonne: num(v('prix_tonne')), fournisseur: v('fournisseur'), bon: v('bon'), remarque: v('remarque')});
+      if (k === 'faconnage') Object.assign(row, {produit_id: v('produit_id'), quantite: num(v('quantite')), casse: num(v('casse')) || 0, lot: v('lot').toUpperCase(), remarque: v('remarque')});
+      if (k === 'sechage') Object.assign(row, {mouvement: v('mouvement'), produit_id: v('produit_id'), quantite: num(v('quantite')), casse: num(v('casse')) || 0, lot: v('lot'), remarque: v('remarque')});
+      if (k === 'cuisson') Object.assign(row, {four_id: v('four_id') || null, mouvement: v('mouvement'), produit_id: v('produit_id'), quantite: num(v('quantite')), casse: num(v('casse')) || 0, declassees: v('mouvement') === 'defournement' ? num(v('declassees')) || 0 : 0, lot: v('lot'), temperature: num(v('temperature')), remarque: v('remarque')});
+      if (k === 'controles') Object.assign(row, {etape: v('etape'), produit_id: v('produit_id') || null, lot: v('lot'), temperature: num(v('temperature')), humidite: num(v('humidite')), nb_controles: num(v('nb_controles')), nb_defauts: num(v('nb_defauts')), defaut: v('defaut'), conforme: v('conforme') === 'oui', action: v('action')});
+      if (k === 'energie') Object.assign(row, {combustible: v('combustible'), usage: {coke: 'four', grignon: 'sechoir'}[v('combustible')] || 'usine', mouvement: v('mouvement'), quantite_kg: num(v('quantite_kg')), prix_tonne: num(v('prix_tonne')), fournisseur: v('fournisseur'), bon: v('bon'), remarque: v('remarque')});
       if (k === 'arrets') {
         const d = v('date'), deb = new Date(d + 'T' + v('debut')), fin = v('fin') ? new Date(d + 'T' + v('fin')) : null;
         if (fin && fin < deb) fin.setDate(fin.getDate() + 1); // arrêt qui passe minuit
         Object.assign(row, {machine_id: v('machine_id'), debut: deb.toISOString(), fin: fin ? fin.toISOString() : null, cause: v('cause'), panne: /^Panne/.test(v('cause')) ? v('panne') : null, description: v('description'), pieces: []});
       }
       if (k === 'argile') Object.assign(row, {carriere: v('carriere'), vehicule_id: v('vehicule_id') || null, voyages: num(v('voyages')), tonnes: num(v('tonnes')), remarque: v('remarque')});
-      if (k === 'stock') Object.assign(row, {mouvement: v('mouvement'), produit_id: v('produit_id'), quantite: num(v('quantite')), motif: v('motif')});
+      if (k === 'stock') Object.assign(row, {mouvement: v('mouvement'), produit_id: v('produit_id'), qualite: v('qualite'), quantite: num(v('quantite')), motif: v('motif')});
       // contrôles
       if (!row.date) return say('#pMsg', 'Indique la date.');
       if (f.equipe_id && !row.equipe_id && k === 'faconnage') return say('#pMsg', "Choisis l'équipe.");
-      if ('produit_id' in row && !row.produit_id) return say('#pMsg', 'Choisis le produit.');
+      if ('produit_id' in row && !row.produit_id && k !== 'controles') return say('#pMsg', 'Choisis le produit.');
       if ('quantite' in row && (row.quantite == null || row.quantite < 0)) return say('#pMsg', 'Indique la quantité.');
-      if ('quantite_kg' in row && (row.quantite_kg == null || row.quantite_kg < 0)) return say('#pMsg', 'Indique la quantité en kg.');
+      if ('quantite_kg' in row && (row.quantite_kg == null || row.quantite_kg < 0)) return say('#pMsg', 'Indique la quantité.');
       if (k === 'arrets' && !row.machine_id) return say('#pMsg', 'Choisis la machine.');
       if (k === 'arrets' && /^Panne/.test(row.cause) && !row.panne) return say('#pMsg', 'Écris quelle panne.');
       if ('casse' in row && row.quantite != null && row.casse > row.quantite && k !== 'faconnage') return say('#pMsg', 'La casse ne peut pas dépasser la quantité.');
+      if (k === 'cuisson' && row.casse + row.declassees > row.quantite) return say('#pMsg', 'Casse et 2e choix ne peuvent pas dépasser la quantité.');
+      if (k === 'controles' && row.nb_defauts > (row.nb_controles || 0)) return say('#pMsg', 'Il y a plus de défauts que de briques contrôlées.');
+      if (k === 'controles' && !row.conforme && !row.defaut) return say('#pMsg', 'Choisis le défaut principal.');
+      { const j = rows(t).find(x => ['date', 'equipe_id', 'produit_id', 'mouvement', 'machine_id', 'quantite', 'quantite_kg', 'combustible', 'lot', 'tonnes', 'voyages', 'vehicule_id', 'debut', 'etape', 'qualite', 'nb_controles', 'temperature'].every(c => String(x[c] ?? '') === String(row[c] ?? '')) && Math.abs(Date.now() - new Date(x.saisi_le || Date.now())) < 432e5); if (j && !confirm('Une saisie identique existe déjà ce jour. Enregistrer quand même ?')) return; }
       if (k === 'sechage' && row.mouvement === 'sortie') { const ec = enCours().sech[row.produit_id] || 0; if (row.quantite + row.casse > ec && !confirm(`Le séchoir ne contient que ${fmt(ec)} ${produitNom(row.produit_id)} d'après les saisies. Enregistrer quand même ?`)) return; }
       if (k === 'cuisson' && row.mouvement === 'defournement') { const ec = enCours().four[row.produit_id] || 0; if (row.quantite > ec && !confirm(`Le four ne contient que ${fmt(ec)} ${produitNom(row.produit_id)} d'après les saisies. Enregistrer quand même ?`)) return; }
       for (const x of Object.keys(row)) if (row[x] === '') row[x] = null;
       await ajouter(t, row);
       S.prodDate = row.date;
-      const keep = {date: f.date.value, equipe_id: f.equipe_id?.value, mouvement: f.mouvement?.value, four_id: f.four_id?.value, combustible: f.combustible?.value, machine_id: f.machine_id?.value};
+      const keep = {date: f.date.value, equipe_id: f.equipe_id?.value, mouvement: f.mouvement?.value, four_id: f.four_id?.value, combustible: f.combustible?.value, machine_id: f.machine_id?.value, etape: f.etape?.value};
       render(true);
-      requestAnimationFrame(() => { const g = $('#pF'); if (!g) return; for (const [n, val] of Object.entries(keep)) if (g[n] && val != null) g[n].value = val; if (S.prodTab === 'energie') g.mouvement.dispatchEvent(new Event('change')); if (S.prodTab === 'arrets') g.machine_id.dispatchEvent(new Event('change')); say('#pMsg', 'Enregistré.' + (navigator.onLine ? '' : ' Gardé sur ce téléphone, envoi dès le retour d’internet.'), 1); });
+      requestAnimationFrame(() => { const g = $('#pF'); if (!g) return; for (const [n, val] of Object.entries(keep)) if (g[n] && val != null) g[n].value = val; if (S.prodTab === 'energie') g.mouvement.dispatchEvent(new Event('change')); if (['sechage', 'cuisson'].includes(S.prodTab)) g.mouvement.dispatchEvent(new Event('change')); if (S.prodTab === 'arrets') g.machine_id.dispatchEvent(new Event('change')); say('#pMsg', 'Enregistré.' + (navigator.onLine ? '' : ' Gardé sur ce téléphone, envoi dès le retour d’internet.'), 1); });
     };
   },
   listes() {
@@ -484,14 +546,16 @@ VUES.production = {
     const L = rows(t).filter(r => r.date === D).sort((a, b) => String(b.saisi_le || '').localeCompare(String(a.saisi_le || '')));
     const eq = r => esc(nomDe('equipes', r.equipe_id));
     const att = r => r._attente ? ' <span class="tag o">en attente</span>' : '';
+    const lot = r => r.lot ? `<br><small style="color:var(--mut)">Lot ${esc(r.lot)}</small>` : '';
     let H = '', B = '';
-    if (k === 'faconnage') { H = '<th>Équipe</th><th>Produit</th><th class="n">Façonnées</th><th class="n">Casse</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${esc(produitNom(r.produit_id))}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
-    if (k === 'sechage') { H = '<th>Équipe</th><th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th class="n">Casse</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.mouvement === 'entree' ? 'Entrée' : 'Sortie'}</td><td>${esc(produitNom(r.produit_id))}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
-    if (k === 'cuisson') { H = '<th>Équipe</th><th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th class="n">Casse</th><th class="n">°C</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.mouvement === 'enfournement' ? 'Enfournement' : 'Défournement'}</td><td>${esc(produitNom(r.produit_id))}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td class="n">${fmt(r.temperature)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
-    if (k === 'energie') { H = '<th>Équipe</th><th>Combustible</th><th>Mouvement</th><th class="n">kg</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.combustible === 'coke' ? 'Coke' : 'Grignon'}</td><td>${r.mouvement === 'reception' ? 'Réception' : 'Consommation'}</td><td class="n">${fmt(r.quantite_kg)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
+    if (k === 'faconnage') { H = '<th>Équipe</th><th>Produit</th><th class="n">Façonnées</th><th class="n">Casse</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${esc(produitNom(r.produit_id))}${lot(r)}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
+    if (k === 'sechage') { H = '<th>Équipe</th><th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th class="n">Casse</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.mouvement === 'entree' ? 'Entrée' : 'Sortie'}</td><td>${esc(produitNom(r.produit_id))}${lot(r)}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
+    if (k === 'cuisson') { H = '<th>Équipe</th><th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th class="n">Casse</th><th class="n">2e choix</th><th class="n">°C</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.mouvement === 'enfournement' ? 'Enfournement' : 'Défournement'}</td><td>${esc(produitNom(r.produit_id))}${lot(r)}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td class="n">${fmt(r.declassees)}</td><td class="n">${fmt(r.temperature)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
+    if (k === 'energie') { H = '<th>Équipe</th><th>Combustible</th><th>Mouvement</th><th class="n">Quantité</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${NOM_E[r.combustible]}</td><td>${{reception: 'Réception', consommation: 'Consommation', inventaire: 'Inventaire'}[r.mouvement]}</td><td class="n">${fmt(r.quantite_kg)} ${UNITE_E[r.combustible]}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
     if (k === 'arrets') { H = '<th>Machine</th><th>Début</th><th>Fin</th><th class="n">Durée</th><th>Cause</th><th></th>'; B = L.map(r => `<tr><td><b>${esc(nomDe('machines', r.machine_id))}</b>${att(r)}<br><small style="color:var(--mut)">${eq(r)}</small></td><td>${hm(r.debut)}</td><td>${r.fin ? hm(r.fin) : '<span class="tag r">en cours</span>'}</td><td class="n">${r.fin ? duree((new Date(r.fin) - new Date(r.debut)) / 60000) : '—'}</td><td>${esc(r.cause)}${r.panne ? ' : <b>' + esc(r.panne) + '</b>' : ''}${r.description ? ' · ' + esc(r.description) : ''}</td><td>${peutModifArret(r) ? `<button class="${r.fin ? 'btn2' : 'btn'} mini" type="button" data-arret="${esc(r.id)}">${r.fin ? 'Compléter' : 'Terminer'}</button> ` : ''}${btnSuppr(t, r)}</td></tr>`).join(''); }
     if (k === 'argile') { H = '<th>Équipe</th><th>Carrière</th><th>Camion</th><th class="n">Voyages</th><th class="n">Tonnes</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${esc(r.carriere)}</td><td>${esc(nomDe('vehicules', r.vehicule_id, 'matricule'))}</td><td class="n">${fmt(r.voyages)}</td><td class="n">${fmt(r.tonnes, 1)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
-    if (k === 'stock') { H = '<th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th>Motif</th><th></th>'; B = L.map(r => `<tr><td>${{sortie: 'Sortie', casse: 'Casse', inventaire: 'Inventaire'}[r.mouvement]}${att(r)}</td><td>${esc(produitNom(r.produit_id))}</td><td class="n">${fmt(r.quantite)}</td><td>${esc(r.motif)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
+    if (k === 'controles') { H = '<th>Étape</th><th>Produit</th><th class="n">Mesures</th><th class="n">Défauts</th><th>Résultat</th><th></th>'; B = L.map(r => `<tr><td><b>${esc(r.etape)}</b>${att(r)}<br><small style="color:var(--mut)">${eq(r)}</small></td><td>${r.produit_id ? esc(produitNom(r.produit_id)) : '—'}${lot(r)}</td><td class="n">${[r.temperature != null ? fmt(r.temperature, 1) + ' °C' : '', r.humidite != null ? fmt(r.humidite, 1) + ' %' : ''].filter(Boolean).join(' · ') || '—'}</td><td class="n">${r.nb_controles ? fmt(r.nb_defauts || 0) + ' / ' + fmt(r.nb_controles) : '—'}</td><td><span class="tag ${r.conforme ? 't' : 'r'}">${r.conforme ? 'Conforme' : 'Non conforme'}</span>${r.defaut ? '<br>' + esc(r.defaut) : ''}${r.action ? '<br><small>' + esc(r.action) + '</small>' : ''}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
+    if (k === 'stock') { H = '<th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th>Motif</th><th></th>'; B = L.map(r => `<tr><td>${{sortie: 'Sortie', casse: 'Casse', inventaire: 'Inventaire'}[r.mouvement]}${att(r)}</td><td>${esc(produitNom(r.produit_id))}${r.qualite === 'declasse' ? ' <span class="tag o">2e choix</span>' : ''}</td><td class="n">${fmt(r.quantite)}</td><td>${esc(r.motif)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
     el.innerHTML = `<table class="stack"><thead><tr>${H}</tr></thead><tbody>${B || `<tr><td colspan="7" class="empty">Aucune saisie le ${dmy(D)}.</td></tr>`}</tbody></table>`;
     // indicateurs de l'onglet
     const pk = $('#pK'); if (!pk) return;
@@ -499,8 +563,9 @@ VUES.production = {
     const K = {
       faconnage: [kpi('y', 'Façonnées ce jour', fmt(j.fac)), kpi(j.facC ? 'r' : '', 'Casse façonnage', fmt(j.facC), j.fac ? fmt(j.facC / (j.fac + j.facC) * 100, 1) + ' %' : '')],
       sechage: [kpi('', 'Dans le séchoir', fmt(sum(ec.sech)), 'briques (toutes saisies)'), kpi(j.sechC ? 'r' : '', 'Casse séchage ce jour', fmt(j.sechC))],
-      cuisson: [kpi('', 'Dans le four', fmt(sum(ec.four)), 'briques (toutes saisies)'), kpi('t', 'Défournées ce jour', fmt(j.def)), kpi(j.cuiC ? 'r' : '', 'Casse four ce jour', fmt(j.cuiC))],
-      energie: [kpi('', 'Coke ce jour', fmt(j.coke) + ' kg'), kpi('', 'Grignon ce jour', fmt(j.grig) + ' kg')],
+      cuisson: [kpi('', 'Dans le four', fmt(sum(ec.four)), 'briques (toutes saisies)'), kpi('t', 'Défournées ce jour', fmt(j.def)), kpi(j.cuiC ? 'r' : '', 'Casse four ce jour', fmt(j.cuiC)), kpi(j.dec ? 'y' : '', '2e choix ce jour', fmt(j.dec))],
+      energie: [kpi('', 'Coke ce jour', fmt(j.coke) + ' kg'), kpi('', 'Grignon ce jour', fmt(j.grig) + ' kg'), kpi('', 'Électricité ce jour', fmt(j.kwh) + ' kWh'), kpi('', 'Eau ce jour', fmt(j.eau, 1) + ' m³')],
+      controles: (() => { const C = L.filter(r => r.nb_controles), n = C.reduce((a, r) => a + r.nb_controles, 0), d = C.reduce((a, r) => a + (r.nb_defauts || 0), 0); return [kpi('', 'Contrôles ce jour', fmt(L.length)), kpi(d ? 'y' : 't', 'Taux de défaut', n ? fmt(d / n * 100, 1) + ' %' : '—', 'défauts / briques contrôlées'), kpi(L.some(r => !r.conforme) ? 'r' : 't', 'Non conformes', fmt(L.filter(r => !r.conforme).length))]; })(),
       arrets: [kpi(j.arretMin ? 'r' : '', 'Arrêts ce jour', duree(j.arretMin))],
       argile: [kpi('', 'Argile ce jour', fmt(j.argT, 1) + ' t', fmt(j.argV) + ' voyage(s)')],
       stock: (() => { const s = stockFinis(); return actifs('produits').map(p => kpi('', p.code + ' ' + p.dimensions, fmt(s[p.id] || 0), 'en stock')); })()
@@ -552,7 +617,7 @@ VUES.gazoil = {
       <div class="card"><h2>Cuve de l'usine</h2><div class="kpis" id="cK"></div>
         <form class="form" id="cF" autocomplete="off"><label>Type<select name="type"><option value="reception">Réception citerne</option><option value="jaugeage">Jaugeage (mesure réelle)</option></select></label><label>Date<input name="date" type="date" required value="${today()}"></label><label>Litres<input name="litres" type="number" min="0" step="1" inputmode="numeric" required></label><label class="recOnly">Fournisseur<input name="fournisseur"></label><label class="recOnly">N° bon<input name="bon"></label><div class="full row"><button class="btn2" type="submit">Enregistrer</button></div></form><p class="msg" id="cMsg"></p></div>` : ''}
     </div>
-    <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0 auto 0 0">Derniers pleins</h2><input type="search" id="gS" placeholder="Chercher matricule, destination, BL" style="max-width:300px"></div><div class="scroll" id="gL"></div></div>`;
+    <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;margin-inline-end:auto">Derniers pleins</h2><input type="search" id="gS" placeholder="Chercher matricule, destination, BL" style="max-width:300px"></div><div class="scroll" id="gL"></div></div>`;
   },
   lier() {
     const f = $('#gF');
@@ -582,6 +647,8 @@ VUES.gazoil = {
     f.vehicule_id.onchange = () => {
       const v = byId('vehicules', f.vehicule_id.value);
       if (v?.chauffeur_id) f.chauffeur_id.value = v.chauffeur_id;
+      const bon = v && rows('livraisons').filter(b => b.vehicule_id === v.id && ['prevu', 'charge'].includes(b.statut) && !rows('pleins').some(p => (p.bl || '').toUpperCase() === b.numero.toUpperCase())).sort((a, b) => b.date.localeCompare(a.date))[0];
+      if (bon && !f.bl.value) { f.affectation.value = 'Livraison'; f.bl.value = bon.numero; f.destination.value = bon.destination || ''; if (bon.chauffeur_id) f.chauffeur_id.value = bon.chauffeur_id; }
       if (v && !f.affectation.value) { const last = rows('pleins').filter(p => p.vehicule_id === v.id && p.affectation).sort((a, b) => String(b.saisi_le).localeCompare(String(a.saisi_le)))[0]; if (last && [...f.affectation.options].some(o => o.value === last.affectation)) f.affectation.value = last.affectation; }
       maj();
     };
@@ -624,7 +691,7 @@ VUES.gazoil = {
 VUES.parc = {
   html() {
     const ecr = peutEcrire('vehicules');
-    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0 auto 0 0">Véhicules et engins</h2><input type="search" id="vS" placeholder="Chercher" style="max-width:260px"></div><div class="scroll" id="vL"></div></div>
+    return `<div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;margin-inline-end:auto">Véhicules et engins</h2><input type="search" id="vS" placeholder="Chercher" style="max-width:260px"></div><div class="scroll" id="vL"></div></div>
     ${ecr ? `<div class="grid2"><div class="card"><h2>Ajouter un véhicule</h2><form class="form" id="vF" autocomplete="off">
       <label>Matricule<input name="matricule" required></label>
       <label>Type<select name="type">${opts(Object.entries(VTYPES), x => x[0], x => x[1], null)}</select></label>
@@ -633,12 +700,13 @@ VUES.parc = {
       <label>Compteur actuel<input name="compteur_depart" type="number" min="0" step="1" inputmode="numeric"></label>
       <label>Conso normale (L/100 ou L/h)<input name="conso_norme" type="number" min="0" step="0.1" inputmode="decimal"></label>
       <label>Essieux<select name="essieux"><option value="2">2 essieux</option><option value="3">3 essieux</option></select></label>
+      <label>Charge utile (kg)<input name="charge_utile_kg" type="number" min="1" step="1" inputmode="numeric"></label>
       <label>Fin assurance<input name="fin_assurance" type="date"></label>
       <label>Fin visite technique<input name="fin_visite" type="date"></label>
       <label>Fin agrément<input name="fin_agrement" type="date"></label>
       <label>Fin autorisation (zone interdite)<input name="fin_autorisation" type="date"></label>
       <div class="full row"><button class="btn" type="submit">Ajouter</button></div></form><p class="msg" id="vMsg"></p></div>
-    <div class="card"><h2>Chauffeurs</h2><div class="scroll" id="chL"></div><h3 style="margin-top:14px">Ajouter un chauffeur</h3><form class="form" id="chF" autocomplete="off"><label>Nom<input name="nom" required></label><label>Téléphone<input name="tel" type="tel" inputmode="tel"></label><label>Permis<input name="permis" placeholder="C, EC…"></label><label>Fin du permis<input name="permis_fin" type="date"></label><div class="full row"><button class="btn2" type="submit">Ajouter</button></div></form><p class="msg" id="chMsg"></p></div></div>` : ''}`;
+    <div class="card"><h2>Chauffeurs</h2><div class="scroll" id="chL"></div><h3 style="margin-top:14px">Ajouter un chauffeur</h3><form class="form" id="chF" autocomplete="off"><label>Nom<input name="nom" required></label><label>Téléphone<input name="tel" type="tel" inputmode="tel"></label><label>Permis<input name="permis" placeholder="C, EC…"></label><label>Fin du permis<input name="permis_fin" type="date"></label><label>Fin visite médicale<input name="visite_fin" type="date"></label><div class="full row"><button class="btn2" type="submit">Ajouter</button></div></form><p class="msg" id="chMsg"></p></div></div>` : ''}`;
   },
   lier() {
     $('#vS').oninput = () => majListes();
@@ -648,7 +716,7 @@ VUES.parc = {
       const mat = f.matricule.value.trim().toUpperCase();
       if (!mat) return say('#vMsg', 'Écris le matricule.');
       if (rows('vehicules').some(v => v.matricule === mat)) return say('#vMsg', 'Ce matricule existe déjà.');
-      await ajouter('vehicules', {matricule: mat, type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, compteur_depart: num(f.compteur_depart.value) || 0, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null, fin_agrement: f.fin_agrement.value || null, fin_autorisation: f.fin_autorisation.value || null, essieux: +f.essieux.value || 2});
+      await ajouter('vehicules', {charge_utile_kg: num(f.charge_utile_kg.value), matricule: mat, type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, compteur_depart: num(f.compteur_depart.value) || 0, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null, fin_agrement: f.fin_agrement.value || null, fin_autorisation: f.fin_autorisation.value || null, essieux: +f.essieux.value || 2});
       render(true); requestAnimationFrame(() => say('#vMsg', mat + ' ajouté.', 1));
     };
     const c = $('#chF');
@@ -657,7 +725,7 @@ VUES.parc = {
       const nom = c.nom.value.trim().replace(/\s+/g, ' ').toUpperCase();
       if (!nom) return;
       if (rows('chauffeurs').some(x => x.nom.toUpperCase() === nom && x.actif !== false)) return say('#chMsg', 'Ce chauffeur existe déjà.');
-      await ajouter('chauffeurs', {nom, tel: c.tel.value.trim() || null, permis: c.permis.value.trim().toUpperCase() || null, permis_fin: c.permis_fin.value || null});
+      await ajouter('chauffeurs', {nom, tel: c.tel.value.trim() || null, permis: c.permis.value.trim().toUpperCase() || null, permis_fin: c.permis_fin.value || null, visite_fin: c.visite_fin.value || null});
       render(true); requestAnimationFrame(() => say('#chMsg', nom + ' ajouté.', 1));
     };
   },
@@ -668,7 +736,7 @@ VUES.parc = {
     const el = $('#vL');
     if (el) el.innerHTML = `<table class="stack"><thead><tr><th>Matricule</th><th>Type</th><th>Chauffeur</th><th class="n">Compteur</th><th>Assurance</th><th>Visite</th><th></th></tr></thead><tbody>${V.map(v => { const arr = PB[v.id] || [], last = arr[arr.length - 1]; return `<tr><td><a href="#" data-fiche="${esc(v.id)}" style="color:var(--ink);font-weight:700">${esc(v.matricule)}</a>${v._attente ? ' <span class="tag o">en attente</span>' : ''}${v.marque ? '<br><small style="color:var(--mut)">' + esc(v.marque) + '</small>' : ''}</td><td>${esc(VTYPES[v.type] || v.type)}</td><td>${esc(nomDe('chauffeurs', v.chauffeur_id))}</td><td class="n">${fmt(Math.max(v.compteur_depart || 0, last?.compteur || 0))} ${unite(v)}</td><td>${dt(v.fin_assurance)}</td><td>${dt(v.fin_visite)}</td><td>${peutEcrire('vehicules') ? `<button class="btn2 mini" type="button" data-vedit="${esc(v.id)}">Modifier</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Aucun véhicule.</td></tr>'}</tbody></table>`;
     const ch = $('#chL');
-    if (ch) ch.innerHTML = `<table class="stack"><thead><tr><th>Nom</th><th>Téléphone</th><th>Permis</th><th>Fin permis</th></tr></thead><tbody>${actifs('chauffeurs').map(c => `<tr><td><b>${esc(c.nom)}</b></td><td>${esc(c.tel)}</td><td>${esc(c.permis)}</td><td>${dt(c.permis_fin)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Aucun chauffeur.</td></tr>'}</tbody></table>`;
+    if (ch) ch.innerHTML = `<table class="stack"><thead><tr><th>Nom</th><th>Téléphone</th><th>Permis</th><th>Fin permis</th><th>Visite médicale</th><th></th></tr></thead><tbody>${actifs('chauffeurs').map(c => `<tr><td><b>${esc(c.nom)}</b></td><td>${esc(c.tel)}</td><td>${esc(c.permis)}</td><td>${dt(c.permis_fin)}</td><td>${dt(c.visite_fin)}</td><td>${peutEcrire('chauffeurs') ? `<button class="btn2 mini" type="button" data-chedit="${esc(c.id)}">Modifier</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Aucun chauffeur.</td></tr>'}</tbody></table>`;
   }
 };
 document.addEventListener('click', e => {
@@ -679,6 +747,7 @@ document.addEventListener('click', e => {
     <label>Marque / modèle<input name="marque" value="${esc(v.marque)}"></label>
     <label>Chauffeur<select name="chauffeur_id">${opts(actifs('chauffeurs'), c => c.id, c => c.nom, '— Aucun —')}</select></label>
     <label>Conso normale<input name="conso_norme" type="number" step="0.1" value="${esc(v.conso_norme ?? '')}"></label>
+    <label>Charge utile (kg)<input name="charge_utile_kg" type="number" min="1" step="1" value="${esc(v.charge_utile_kg ?? '')}"></label>
     <label>Fin assurance<input name="fin_assurance" type="date" value="${esc(v.fin_assurance || '')}"></label>
     <label>Fin visite<input name="fin_visite" type="date" value="${esc(v.fin_visite || '')}"></label>
     <label>Fin agrément<input name="fin_agrement" type="date" value="${esc(v.fin_agrement || '')}"></label>
@@ -687,7 +756,7 @@ document.addEventListener('click', e => {
     <label>Compteur de départ<input name="compteur_depart" type="number" min="0" step="1" value="${esc(v.compteur_depart ?? '')}"></label>
     <div class="full row"><button class="btn" type="submit">Enregistrer</button><button class="btn2" type="button" data-fermer>Fermer</button><button class="btnr" type="button" id="veOff">Retirer du parc</button></div></form><p class="msg" id="veMsg"></p>`);
   const f = $('#veF'); f.type.value = v.type; f.chauffeur_id.value = v.chauffeur_id || ''; f.essieux.value = String(v.essieux || 2);
-  f.onsubmit = async ev => { ev.preventDefault(); await modifier('vehicules', v.id, {type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null, fin_agrement: f.fin_agrement.value || null, fin_autorisation: f.fin_autorisation.value || null, essieux: +f.essieux.value || 2, compteur_depart: num(f.compteur_depart.value) || 0}); fermer(); };
+  f.onsubmit = async ev => { ev.preventDefault(); await modifier('vehicules', v.id, {charge_utile_kg: num(f.charge_utile_kg.value), type: f.type.value, marque: f.marque.value.trim() || null, chauffeur_id: f.chauffeur_id.value || null, conso_norme: num(f.conso_norme.value), fin_assurance: f.fin_assurance.value || null, fin_visite: f.fin_visite.value || null, fin_agrement: f.fin_agrement.value || null, fin_autorisation: f.fin_autorisation.value || null, essieux: +f.essieux.value || 2, compteur_depart: num(f.compteur_depart.value) || 0}); fermer(); };
   $('#veOff').onclick = async ev => { const x = ev.target; if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = 'Confirmer le retrait ?'; return; } await modifier('vehicules', v.id, {actif: false}); fermer(); };
 });
 
@@ -698,10 +767,12 @@ VUES.reglages = {
     const liste = (t, titre, cols, champs) => `<div class="card"><h2>${titre}</h2><div class="scroll"><table class="stack"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}<th></th></tr></thead><tbody>${actifs(t).map(r => `<tr>${champs.map(c => `<td>${esc(typeof c === 'function' ? c(r) : r[c] ?? '')}</td>`).join('')}<td><button class="btn2 mini" type="button" data-rgedit="${t}" data-id="${esc(r.id)}">Modifier</button></td></tr>`).join('') || `<tr><td colspan="${cols.length + 1}" class="empty">Rien.</td></tr>`}</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn2 mini" type="button" data-rgadd="${t}">Ajouter</button></div></div>`;
     let h = '';
     if (flotte) { const g = reglage('gazoil'), c = reglage('cuve'); h += `<div class="card"><h2>Gazoil et cuve</h2><form class="form" id="rgG"><label>Prix gazoil par défaut (DH/L)<input name="prix" type="number" step="0.01" min="0" value="${esc(g.prix ?? '')}"></label><label>Stock cuve de départ (L)<input name="stock_depart" type="number" step="1" min="0" value="${esc(c.stock_depart ?? '')}"></label><label>Date du stock de départ<input name="date_depart" type="date" value="${esc(c.date_depart || '')}"></label><label>Alerte cuve sous (L)<input name="seuil" type="number" step="100" min="0" value="${esc(c.seuil ?? 2000)}"></label><div class="full row"><button class="btn" type="submit">Enregistrer</button></div></form><p class="msg" id="rgGMsg"></p></div>`; }
-    if (prod) h += `<div class="grid2">${liste('equipes', 'Équipes', ['Nom', 'Début', 'Fin'], ['nom', r => (r.debut || '').slice(0, 5), r => (r.fin || '').slice(0, 5)])}${liste('fours', 'Fours', ['Nom'], ['nom'])}${liste('machines', 'Machines', ['Nom', 'Étape'], ['nom', 'etape'])}${liste('produits', 'Produits', ['Produit', 'Briques / palette', 'Briques / wagon'], [r => r.code + ' · ' + r.dimensions, 'briques_par_palette', 'briques_par_wagon'])}</div>`;
+    if (prod) h += `<div class="grid2">${liste('equipes', 'Équipes', ['Nom', 'Début', 'Fin'], ['nom', r => (r.debut || '').slice(0, 5), r => (r.fin || '').slice(0, 5)])}${liste('fours', 'Fours', ['Nom'], ['nom'])}${liste('machines', 'Machines', ['Nom', 'Étape'], ['nom', 'etape'])}${liste('produits', 'Produits', ['Produit', 'Briques / palette', 'Poids (kg)', 'Alerte stock'], [r => r.code + ' · ' + r.dimensions, 'briques_par_palette', 'poids_kg', 'stock_min'])}</div>`;
+    h += reglagesPlus();
     return h || '<p class="empty">Aucun réglage pour ce compte.</p>';
   },
   lier() {
+    lierReglagesPlus();
     const g = $('#rgG');
     if (g) g.onsubmit = async e => {
       e.preventDefault();
@@ -712,10 +783,10 @@ VUES.reglages = {
   }
 };
 const RGF = {
-  equipes: r => `<label>Nom<input name="nom" required value="${esc(r?.nom || '')}"></label><label>Début<input name="debut" type="time" value="${esc((r?.debut || '').slice(0, 5))}"></label><label>Fin<input name="fin" type="time" value="${esc((r?.fin || '').slice(0, 5))}"></label>`,
+  equipes: r => `<label>Nom<input name="nom" required value="${esc(r?.nom || '')}"></label><label>Début<input name="debut" type="time" value="${esc((r?.debut || '').slice(0, 5))}"></label><label>Fin<input name="fin" type="time" value="${esc((r?.fin || '').slice(0, 5))}"></label><label>Objectif par jour (briques)<input name="objectif_jour" type="number" min="0" step="1" value="${esc(r?.objectif_jour ?? '')}"></label>`,
   fours: r => `<label class="full">Nom<input name="nom" required value="${esc(r?.nom || '')}"></label>`,
   machines: r => `<label>Nom<input name="nom" required value="${esc(r?.nom || '')}"></label><label>Étape<select name="etape">${['Préparation', 'Façonnage', 'Séchage', 'Cuisson', 'Emballage', 'Utilités', 'Autre'].map(x => `<option${r?.etape === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>`,
-  produits: r => `<label>Code<input name="code" required value="${esc(r?.code || '')}" placeholder="B10"></label><label>Dimensions<input name="dimensions" required value="${esc(r?.dimensions || '')}" placeholder="25×20"></label><label>Briques / palette<input name="briques_par_palette" type="number" min="0" step="1" value="${esc(r?.briques_par_palette ?? '')}"></label><label>Briques / wagon<input name="briques_par_wagon" type="number" min="0" step="1" value="${esc(r?.briques_par_wagon ?? '')}"></label>`
+  produits: r => `<label>Code<input name="code" required value="${esc(r?.code || '')}" placeholder="B10"></label><label>Dimensions<input name="dimensions" required value="${esc(r?.dimensions || '')}" placeholder="25×20"></label><label>Briques / palette<input name="briques_par_palette" type="number" min="0" step="1" value="${esc(r?.briques_par_palette ?? '')}"></label><label>Briques / wagon<input name="briques_par_wagon" type="number" min="0" step="1" value="${esc(r?.briques_par_wagon ?? '')}"></label><label>Poids d'une brique cuite (kg)<input name="poids_kg" type="number" min="0.01" step="0.01" value="${esc(r?.poids_kg ?? '')}"></label><label>Alerte stock sous (briques)<input name="stock_min" type="number" min="0" step="1" value="${esc(r?.stock_min ?? '')}"></label>`
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-rgedit],[data-rgadd]'); if (!b) return;
@@ -862,7 +933,7 @@ VUES.magasin = {
         <datalist id="fourL">${[...new Set(rows('stock_mouvements').map(x => x.fournisseur).filter(Boolean))].sort().map(f => `<option value="${esc(f)}">`).join('')}</datalist></div>` : ''}
       <div class="card"><h2>Pièces par machine</h2>${['admin', 'magasinier'].includes(S.role) && !rows('machine_pieces').some(l => l.groupe) ? `<p class="hint">Catalogue de départ : les pièces de rechange de toutes les machines, avec les noms italien et espagnol.</p><div class="row" style="margin:8px 0 12px"><button class="btn" type="button" id="catBtn">Charger le catalogue des pièces</button></div>` : ''}<p class="msg" id="catMsg"></p><select id="pmM" aria-label="Machine">${machineOpts('— Choisis une machine —')}</select><div class="scroll" id="pmL" style="margin-top:10px"></div></div>
     </div>
-    <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0 auto 0 0">Articles</h2><input type="search" id="aS" placeholder="Chercher un article" style="max-width:240px">${ecr ? '<button class="btn2 mini" type="button" id="artAdd">Nouvel article</button>' : ''}</div><div class="scroll" id="artL"></div></div>
+    <div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0;margin-inline-end:auto">Articles</h2><input type="search" id="aS" placeholder="Chercher un article" style="max-width:240px">${ecr ? '<button class="btn2 mini" type="button" id="artAdd">Nouvel article</button>' : ''}</div><div class="scroll" id="artL"></div></div>
     <div class="card"><h2>Derniers mouvements</h2><div class="scroll" id="mvL"></div></div>`;
   },
   lier() {
@@ -1029,14 +1100,14 @@ function montrerEchecs() {
 $('#menuBtn').addEventListener('click', () => {
   ouvrir(`<h2>${esc(S.profil?.nom || '')}</h2><p class="hint">${esc(ROLES[S.role]?.l || '')}${S.profil?.equipe_id ? ' · ' + esc(nomDe('equipes', S.profil.equipe_id)) : ''}<br>Dernière mise à jour : ${S.synchro ? dmy(S.synchro.slice(0, 10)) + ' ' + hm(S.synchro) : 'jamais'} · ${S.ops.length} saisie(s) en attente · version ${VERSION}</p>
   <div class="row"><button class="btn2" type="button" id="syncBtn">Mettre à jour maintenant</button><button class="btnr" type="button" id="outBtn">Se déconnecter</button><button class="btn2" type="button" data-fermer>Fermer</button></div>`);
-  $('#syncBtn').onclick = () => { fermer(); synchroniser(); };
+  $('#syncBtn').onclick = () => { fermer(); synchroniser(true); };
   $('#outBtn').onclick = () => { fermer(); deconnecter(); };
 });
 
 /* ---------- démarrage ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-(async () => {
+addEventListener('DOMContentLoaded', async () => { // après le chargement de tous les modules
   const {data} = await sb.auth.getSession();
   if (data?.session?.user) demarrer(data.session.user); else montrerLogin();
   sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_OUT' && S.user) montrerLogin('Session terminée. Reconnecte-toi.'); });
-})();
+});
