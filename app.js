@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.4.1';
+const VERSION = '1.5.0';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -353,7 +353,7 @@ VUES.accueil = {
       <div class="grid2"><div class="card"><h2>Par produit (ce mois)</h2><div class="scroll"><table class="stack"><thead><tr><th>Produit</th><th class="n">Façonnées</th><th class="n">Sorties four</th><th class="n">Casse four</th><th class="n">Stock</th></tr></thead><tbody>
       ${actifs('produits').map(p => { const f = r => r.date.startsWith(M) && r.produit_id === p.id; const fa = sommer('prod_faconnage', f), de = sommer('prod_cuisson', r => f(r) && r.mouvement === 'defournement'), ca = sommer('prod_cuisson', f, 'casse'); return `<tr><td><b>${esc(p.code)}</b> ${esc(p.dimensions)}</td><td class="n">${fmt(fa)}</td><td class="n">${fmt(de)}</td><td class="n">${de ? fmt(ca / de * 100, 1) + ' %' : '—'}</td><td class="n">${fmt(st[p.id] || 0)}</td></tr>`; }).join('')}
       </tbody></table></div></div>
-      <div class="card"><h2>Arrêts par machine (ce mois)</h2>${(() => { const e = Object.entries(m.parMachine).sort((a, b) => b[1] - a[1]); const mx = e[0]?.[1] || 1; return e.length ? '<div class="bars">' + e.map(([id, v]) => `<div class="bar"><span>${esc(nomDe('machines', id) || '?')}</span><div><span style="width:${v / mx * 100}%;background:var(--r)"></span></div><span>${duree(v)}</span></div>`).join('') + '</div>' : '<p class="empty">Aucun arrêt ce mois-ci.</p>'; })()}</div></div>`;
+      <div class="card"><h2>Arrêts par machine (ce mois)</h2>${(() => { const e = Object.entries(m.parMachine).sort((a, b) => b[1] - a[1]); const mx = e[0]?.[1] || 1; return e.length ? '<div class="bars">' + e.map(([id, v]) => `<div class="bar"><span>${esc(nomDe('machines', id) || '?')}</span><div><span style="width:${v / mx * 100}%;background:var(--r)"></span></div><span>${duree(v)}</span></div>`).join('') + '</div>' : '<p class="empty">Aucun arrêt ce mois-ci.</p>'; })()}</div></div>${carteEquipes()}`;
     }
     if (peutLire('pleins')) {
       const P = rows('pleins').filter(r => r.date.startsWith(M)), L = P.reduce((a, r) => a + (r.litres || 0), 0), DH = P.reduce((a, r) => a + (r.litres || 0) * (r.prix_litre || 0), 0);
@@ -369,6 +369,25 @@ VUES.accueil = {
     return h || '<p class="empty">Rien à afficher.</p>';
   }
 };
+// comparaison des équipes sur un mois
+function statsEquipes(M) {
+  const G = new Map(), g = id => G.get(id || '') || G.set(id || '', {id: id || '', fac: 0, cas: 0, jours: new Set(), casSuite: 0, arrets: 0, min: 0}).get(id || '');
+  for (const e of actifs('equipes')) g(e.id);
+  const f = r => r.date.startsWith(M);
+  for (const r of rows('prod_faconnage')) if (f(r)) { const x = g(r.equipe_id); x.fac += num(r.quantite) || 0; x.cas += num(r.casse) || 0; x.jours.add(r.date); }
+  for (const t of ['prod_sechage', 'prod_cuisson']) for (const r of rows(t)) if (f(r) && num(r.casse)) g(r.equipe_id).casSuite += num(r.casse);
+  for (const r of rows('prod_arrets')) if (f(r)) { const x = g(r.equipe_id); x.arrets++; x.min += minutesArret(r); }
+  return [...G.values()].map(x => ({...x, nom: nomDe('equipes', x.id) || 'Sans équipe', moy: x.jours.size ? x.fac / x.jours.size : null, taux: x.fac + x.cas ? x.cas / (x.fac + x.cas) * 100 : null})).sort((a, b) => (b.moy || 0) - (a.moy || 0));
+}
+function carteEquipes() {
+  const M = S.eqM || today().slice(0, 7), E = statsEquipes(M), T = E.filter(x => x.id && x.moy != null), mx = Math.max(1, ...E.map(x => x.moy || 0));
+  const vide = !E.some(x => x.fac || x.cas || x.casSuite || x.arrets);
+  return `<div class="card"><div class="row" style="margin-bottom:12px"><h2 style="margin:0 auto 0 0">Comparaison des équipes</h2><select id="eqM" style="max-width:200px" aria-label="Mois">${moisOpts(M)}</select></div>
+  ${vide ? '<p class="empty">Aucune saisie des équipes ce mois-là.</p>' : `<h3>Briques façonnées par jour travaillé</h3><div class="bars" style="margin-bottom:16px">${E.filter(x => x.moy != null).map(x => `<div class="bar"><span>${esc(x.nom)}</span><div><span style="width:${x.moy / mx * 100}%;background:var(--y)"></span></div><span>${fmt(x.moy)}</span></div>`).join('') || '<p class="empty">Aucun façonnage saisi.</p>'}</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Équipe</th><th class="n">Façonnées</th><th class="n">Jours</th><th class="n">Casse façonnage</th><th class="n">Casse séchage et four</th><th class="n">Arrêts</th><th class="n">Temps d'arrêt</th></tr></thead><tbody>${E.map(x => `<tr><td><b>${esc(x.nom)}</b>${T.length > 1 && x === T[0] ? ' <span class="tag t">1re</span>' : ''}</td><td class="n">${fmt(x.fac)}</td><td class="n">${x.jours.size}</td><td class="n">${fmt(x.cas)}${x.taux != null ? ` (${fmt(x.taux, 1)} %)` : ''}</td><td class="n">${fmt(x.casSuite)}</td><td class="n">${x.arrets}</td><td class="n">${dureeL(x.min)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="hint" style="margin-top:12px">La casse et les arrêts sont comptés pour l'équipe qui les a saisis, même si la cause vient d'une autre équipe.</p>`}</div>`;
+}
+document.addEventListener('change', e => { if (e.target.id === 'eqM') { S.eqM = e.target.value; render(true); } });
 function cuveStock() {
   const c = reglage('cuve'), d0 = c.date_depart || '0000';
   const ev = [];
