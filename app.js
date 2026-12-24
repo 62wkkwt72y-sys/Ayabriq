@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -30,16 +30,16 @@ function say(el, t, ok) { const m = $(el); if (!m) return; m.textContent = t; m.
 
 /* ---------- rôles ---------- */
 const ROLES = {
-  admin: {l: 'Administrateur', tabs: ['accueil', 'production', 'lots', 'machines', 'demandes', 'stock', 'livraisons', 'commandes', 'clients', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'rapports', 'couts', 'journal', 'reglages', 'comptes', 'sauvegarde']},
-  patron: {l: 'Patron', tabs: ['accueil', 'production', 'lots', 'machines', 'stock', 'livraisons', 'commandes', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'rapports', 'couts', 'journal'], ro: true},
-  bureau: {l: 'Bureau', tabs: ['accueil', 'stock', 'livraisons', 'commandes', 'clients', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'production', 'lots', 'machines', 'rapports', 'couts', 'journal', 'reglages']},
+  admin: {l: 'Administrateur', tabs: ['accueil', 'production', 'lots', 'machines', 'demandes', 'stock', 'livraisons', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'rapports', 'couts', 'journal', 'reglages', 'comptes', 'sauvegarde']},
+  patron: {l: 'Patron', tabs: ['accueil', 'production', 'lots', 'machines', 'stock', 'livraisons', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'rapports', 'couts', 'journal'], ro: true},
+  bureau: {l: 'Bureau', tabs: ['accueil', 'stock', 'livraisons', 'magasin', 'flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc', 'production', 'lots', 'machines', 'rapports', 'couts', 'journal', 'reglages']},
   chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'lots', 'machines', 'demandes', 'stock', 'livraisons', 'rapports', 'reglages']},
   chef_equipe: {l: "Chef d'équipe", tabs: ['production', 'machines', 'demandes']},
   pompiste: {l: 'Pompiste', tabs: ['gazoil', 'parc']},
   magasinier: {l: 'Magasinier', tabs: ['magasin', 'machines', 'atelier', 'pneus', 'parc']}
 };
-const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', machines: 'Machines', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes', lots: 'Lots', stock: 'Stocks', livraisons: 'Livraisons', commandes: 'Commandes', clients: 'Clients', frais: 'Dépenses', rapports: 'Rapports', couts: 'Coûts', journal: 'Historique', sauvegarde: 'Sauvegarde'};
-const GROUPES = [['Accueil', ['accueil']], ['Usine', ['production', 'lots', 'machines', 'demandes']], ['Ventes', ['stock', 'livraisons', 'commandes', 'clients']], ['Magasin', ['magasin']], ['Flotte', ['flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc']], ['Gestion', ['rapports', 'couts', 'journal', 'reglages', 'comptes', 'sauvegarde']]];
+const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', machines: 'Machines', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes', lots: 'Lots', stock: 'Stocks', livraisons: 'Sorties', frais: 'Dépenses', rapports: 'Rapports', couts: 'Coûts', journal: 'Historique', sauvegarde: 'Sauvegarde'};
+const GROUPES = [['Accueil', ['accueil']], ['Usine', ['production', 'lots', 'machines', 'demandes']], ['Ventes', ['livraisons', 'stock']], ['Magasin', ['magasin']], ['Flotte', ['flotte', 'gazoil', 'frais', 'atelier', 'pneus', 'echeances', 'parc']], ['Gestion', ['rapports', 'couts', 'journal', 'reglages', 'comptes', 'sauvegarde']]];
 const PROD_LIRE = ['admin', 'bureau', 'patron', 'chef_production', 'chef_equipe'];
 // tables lues selon le rôle (doit suivre les règles du serveur)
 const LIRE = {
@@ -57,8 +57,7 @@ const LIRE = {
   prod_energie: PROD_LIRE, prod_arrets: [...PROD_LIRE, 'magasinier'],
   prod_stock: ['admin', 'bureau', 'patron', 'chef_production'],
   prod_controles: PROD_LIRE,
-  clients: ['admin', 'bureau', 'patron', 'chef_production'], commandes: ['admin', 'bureau', 'patron', 'chef_production'],
-  livraisons: ['admin', 'bureau', 'patron', 'chef_production', 'pompiste'],
+  livraisons: ['admin', 'bureau', 'patron', 'chef_production'],
   frais: ['admin', 'bureau', 'patron'], couts: ['admin', 'bureau', 'patron'],
   pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
   machine_pieces: ['admin', 'bureau', 'patron', 'magasinier', 'chef_production', 'chef_equipe'],
@@ -75,7 +74,7 @@ const ECRIRE = {
   prod_sechage: ['admin', 'chef_production', 'chef_equipe'], prod_cuisson: ['admin', 'chef_production', 'chef_equipe'],
   prod_energie: ['admin', 'chef_production', 'chef_equipe'], prod_arrets: ['admin', 'chef_production', 'chef_equipe'],
   prod_stock: ['admin', 'chef_production'], prod_controles: ['admin', 'chef_production', 'chef_equipe'],
-  clients: ['admin', 'bureau'], commandes: ['admin', 'bureau'], livraisons: ['admin', 'bureau', 'chef_production'], frais: ['admin', 'bureau'], couts: ['admin', 'bureau'],
+  livraisons: ['admin', 'bureau', 'chef_production'], frais: ['admin', 'bureau'], couts: ['admin', 'bureau'],
   pieces: ['admin', 'bureau', 'magasinier'], stock_mouvements: ['admin', 'bureau', 'magasinier'],
   machine_pieces: ['admin', 'magasinier', 'chef_production'],
   demandes_pieces: ['admin', 'chef_production', 'chef_equipe']
@@ -329,7 +328,7 @@ document.addEventListener('click', async e => {
    CALCULS PRODUCTION
    ===================================================================== */
 function sommer(t, filtre, champ = 'quantite') { return rows(t).filter(filtre).reduce((a, r) => a + (num(r[champ]) || 0), 0); }
-// stock par produit et par qualité : défournement + inventaires − sorties − bons chargés + retours
+// stock par produit et par qualité : défournement + inventaires − sorties (BL)
 function stockDetail() {
   const ev = [], s = {};
   for (const r of rows('prod_cuisson')) if (r.mouvement === 'defournement') {
@@ -469,7 +468,7 @@ VUES.production = {
     const F = {
       faconnage: `${champDate}${champEq}${champProd}<label>Briques façonnées<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label>Lot<input name="lot" maxlength="40" placeholder="Rempli tout seul"></label><label class="full">Remarque<input name="remarque"></label>`,
       sechage: `${champDate}${champEq}<label>Mouvement<select name="mouvement"><option value="entree">Entrée au séchoir</option><option value="sortie">Sortie du séchoir</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label>${champLot}<label class="full">Remarque<input name="remarque"></label>`,
-      cuisson: `${champDate}${champEq}<label>Four<select name="four_id">${opts(actifs('fours'), f => f.id, f => f.nom, null)}</select></label><label>Mouvement<select name="mouvement"><option value="enfournement">Enfournement</option><option value="defournement">Défournement</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label class="defOnly" hidden>2e choix (déclassées)<input name="declassees" type="number" min="0" step="1" inputmode="numeric" value="0"></label>${champLot}<label>Température (°C)<input name="temperature" type="number" step="1" inputmode="numeric"></label><label class="full">Remarque<input name="remarque"></label>`,
+      cuisson: `${champDate}${champEq}<label>Four<select name="four_id">${opts(actifs('fours'), f => f.id, f => f.nom, null)}</select></label><label>Mouvement<select name="mouvement"><option value="enfournement">Enfournement</option><option value="defournement">Défournement (sortie de pince)</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label class="defOnly" hidden>2e choix (déclassées)<input name="declassees" type="number" min="0" step="1" inputmode="numeric" value="0"></label>${champLot}<label>Température (°C)<input name="temperature" type="number" step="1" inputmode="numeric"></label><label class="full">Remarque<input name="remarque"></label>`,
       energie: `${champDate}${champEq}<label>Combustible<select name="combustible"><option value="coke">Coke (four)</option><option value="grignon">Grignon (chaudière séchoir)</option><option value="electricite">Électricité</option><option value="eau">Eau</option></select></label><label>Mouvement<select name="mouvement"><option value="consommation">Consommation</option><option value="reception">Réception (livraison)</option><option value="inventaire">Inventaire (quantité mesurée)</option></select></label><label><span id="enU">Quantité (kg)</span><input name="quantite_kg" type="number" min="0" step="1" inputmode="numeric" required></label><label class="recOnly" hidden>Prix (DH / tonne)<input name="prix_tonne" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="recOnly" hidden>Fournisseur<input name="fournisseur"></label><label class="recOnly" hidden>N° bon<input name="bon"></label><label class="full">Remarque<input name="remarque"></label>`,
       arrets: `${champDate}${champEq}<label>Machine<select name="machine_id" required><option value="">— Choisir —</option>${[...new Set(actifs('machines').map(m => m.etape || 'Autre'))].map(e => `<optgroup label="${esc(e)}">${actifs('machines').filter(m => (m.etape || 'Autre') === e).map(m => `<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Début<input name="debut" type="time" required></label><label>Fin<input name="fin" type="time"></label><label>Cause<select name="cause">${CAUSES.map(c => `<option>${esc(c)}</option>`).join('')}</select></label><label class="full">Quelle panne ?<input name="panne" maxlength="80" placeholder="Ex : courroie cassée"></label><div class="full aide" id="pH"></div><label class="full">Description<input name="description"></label>`,
       argile: `${champDate}${champEq}<label>Carrière<input name="carriere" list="carL"></label><label>Camion<select name="vehicule_id">${opts(actifs('vehicules').filter(v => ['camion', 'tracteur'].includes(v.type)), v => v.id, v => v.matricule, '— Aucun / inconnu —')}</select></label><label>Voyages<input name="voyages" type="number" min="0" step="1" inputmode="numeric"></label><label>Tonnes<input name="tonnes" type="number" min="0" step="0.1" inputmode="decimal"></label><label class="full">Remarque<input name="remarque"></label><datalist id="carL">${[...new Set(rows('prod_argile').map(r => r.carriere).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>`,
@@ -647,8 +646,6 @@ VUES.gazoil = {
     f.vehicule_id.onchange = () => {
       const v = byId('vehicules', f.vehicule_id.value);
       if (v?.chauffeur_id) f.chauffeur_id.value = v.chauffeur_id;
-      const bon = v && rows('livraisons').filter(b => b.vehicule_id === v.id && ['prevu', 'charge'].includes(b.statut) && !rows('pleins').some(p => (p.bl || '').toUpperCase() === b.numero.toUpperCase())).sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (bon && !f.bl.value) { f.affectation.value = 'Livraison'; f.bl.value = bon.numero; f.destination.value = bon.destination || ''; if (bon.chauffeur_id) f.chauffeur_id.value = bon.chauffeur_id; }
       if (v && !f.affectation.value) { const last = rows('pleins').filter(p => p.vehicule_id === v.id && p.affectation).sort((a, b) => String(b.saisi_le).localeCompare(String(a.saisi_le)))[0]; if (last && [...f.affectation.options].some(o => o.value === last.affectation)) f.affectation.value = last.affectation; }
       maj();
     };

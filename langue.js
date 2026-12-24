@@ -941,6 +941,36 @@ gazoil + pannes + pneus|الكازوال + الأعطال + العجلات
 panne en cours|عطل جار
 plus de # %|أكثر من # %
 sous le minimum|تحت الحد الأدنى
+Sorties|الخروج
+Nouvelle sortie|خروج جديد
+Modifier la sortie|تعديل الخروج
+Sorties enregistrées|عمليات الخروج المسجلة
+Enregistrer la sortie|تسجيل الخروج من المخزون
+N° BL ou référence|رقم الوصل أو المرجع
+Ajouter une référence|إضافة مرجع
+Aucune sortie.|لا يوجد خروج.
+Reste : #|الباقي: #
+Briques sorties aujourd'hui|الآجر الخارج اليوم
+Sorties aujourd'hui|الخروج اليوم
+Sorties ce mois|الخروج هذا الشهر
+# BL|# وصل
+Écris le N° BL.|اكتب رقم الوصل.
+BL # enregistré.|تم تسجيل الوصل #.
+BL # enregistré. Gardé sur cet appareil, envoi dès le retour d’internet.|تم تسجيل الوصل #. محفوظ على هذا الجهاز ويرسل عند عودة الإنترنت.
+BL# enregistré. Gardé sur cet appareil, envoi dès le retour d’internet.|تم تسجيل الوصل #. محفوظ على هذا الجهاز ويرسل عند عودة الإنترنت.
+BL# enregistré.|تم تسجيل الوصل #.
+BL# existe déjà.|الوصل # موجود من قبل.
+BL # existe déjà.|الوصل # موجود من قبل.
+Choisis la référence et la quantité de chaque ligne.|اختر المرجع والكمية لكل سطر.
+Stock insuffisant|المخزون غير كاف
+Enregistrer quand même ?|هل تريد التسجيل رغم ذلك؟
+Défournement (sortie de pince)|إخراج الفرن (خروج الملقط)
+Le stock monte avec la sortie de pince (Production → Four → Défournement) et baisse avec chaque sortie enregistrée.|يزيد المخزون مع خروج الملقط (الإنتاج ← الفرن ← إخراج الفرن) وينقص مع كل خروج مسجل.
+Le lot est créé au façonnage : produit et date. Choisis-le ensuite au séchoir et au four pour le suivre.|تنشأ الدفعة عند التشكيل: المنتوج والتاريخ. اخترها بعد ذلك في المجفف والفرن لتتبعها.
+Société (en-tête des rapports)|الشركة (رأس التقارير)
+BL sortis|الوصولات الخارجة
+Nombre de sorties|عدد عمليات الخروج
+Somme des sorties|مجموع الخروج
 DH|درهم`;
 const LANGUE = (() => { try { return localStorage.getItem('ayabriq-langue') || 'fr'; } catch (e) { return 'fr'; } })();
 const AR = new Map(LANGUE === 'ar' ? DICO.split('\n').map(l => l.split('|')) : []);
