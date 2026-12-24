@@ -7,7 +7,7 @@
 const SUPA_URL = 'https://xcisrmaawbmpeugdznwo.supabase.co';
 const SUPA_KEY = 'sb_publishable_TlmP9Lm6JTJ5Xyukcc9FoA_SJXl1oqp';
 const DOMAINE = 'ayabriq.app';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {auth: {persistSession: true, autoRefreshToken: true, storageKey: 'ayabriq-auth'}});
 
@@ -29,15 +29,15 @@ function say(el, t, ok) { const m = $(el); if (!m) return; m.textContent = t; m.
 
 /* ---------- rôles ---------- */
 const ROLES = {
-  admin: {l: 'Administrateur', tabs: ['accueil', 'flotte', 'production', 'demandes', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc', 'reglages', 'comptes']},
-  patron: {l: 'Patron', tabs: ['accueil', 'flotte', 'production', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc'], ro: true},
-  bureau: {l: 'Bureau', tabs: ['accueil', 'flotte', 'gazoil', 'atelier', 'pneus', 'echeances', 'magasin', 'parc', 'production', 'reglages']},
-  chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'demandes', 'reglages']},
-  chef_equipe: {l: "Chef d'équipe", tabs: ['production', 'demandes']},
+  admin: {l: 'Administrateur', tabs: ['accueil', 'flotte', 'production', 'machines', 'demandes', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc', 'reglages', 'comptes']},
+  patron: {l: 'Patron', tabs: ['accueil', 'flotte', 'production', 'machines', 'magasin', 'gazoil', 'atelier', 'pneus', 'echeances', 'parc'], ro: true},
+  bureau: {l: 'Bureau', tabs: ['accueil', 'flotte', 'gazoil', 'atelier', 'pneus', 'echeances', 'magasin', 'parc', 'production', 'machines', 'reglages']},
+  chef_production: {l: 'Chef de production', tabs: ['accueil', 'production', 'machines', 'demandes', 'reglages']},
+  chef_equipe: {l: "Chef d'équipe", tabs: ['production', 'machines', 'demandes']},
   pompiste: {l: 'Pompiste', tabs: ['gazoil', 'parc']},
   magasinier: {l: 'Magasinier', tabs: ['magasin', 'atelier', 'pneus', 'parc']}
 };
-const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
+const TABN = {accueil: 'Tableau de bord', flotte: 'Flotte', atelier: 'Atelier', pneus: 'Pneus', echeances: 'Échéances', production: 'Production', machines: 'Machines', demandes: 'Demandes de pièces', magasin: 'Magasin', gazoil: 'Gazoil', parc: 'Parc', reglages: 'Réglages', comptes: 'Comptes'};
 const PROD_LIRE = ['admin', 'bureau', 'patron', 'chef_production', 'chef_equipe'];
 // tables lues selon le rôle (doit suivre les règles du serveur)
 const LIRE = {
@@ -73,7 +73,7 @@ const ECRIRE = {
   machine_pieces: ['admin', 'magasinier', 'chef_production'],
   demandes_pieces: ['admin', 'chef_production', 'chef_equipe']
 };
-const DATEES = ['pleins', 'pannes', 'cuve_mouvements', 'prod_argile', 'prod_faconnage', 'prod_sechage', 'prod_cuisson', 'prod_energie', 'prod_arrets', 'demandes_pieces'];
+const DATEES = ['pleins', 'pannes', 'cuve_mouvements', 'prod_argile', 'prod_faconnage', 'prod_sechage', 'prod_cuisson', 'prod_energie', 'demandes_pieces']; // prod_arrets : tout l'historique
 const peutLire = t => (LIRE[t] || []).includes(S.role);
 const peutEcrire = t => (ECRIRE[t] || []).includes(S.role);
 
@@ -268,7 +268,7 @@ function dessiner() {
   if (!S.role) return;
   const main = $('#main');
   // ne pas redessiner pendant une saisie (sauf changement d'onglet)
-  if (!forcer && ((main.contains(document.activeElement) && document.activeElement.matches('input,select,textarea')) || $('#dF')?.machine_id.value)) { majListes(); return; }
+  if (!forcer && ((main.contains(document.activeElement) && document.activeElement.matches('input,select,textarea')) || $('#dF')?.machine_id.value || $('#pF')?.machine_id?.value)) { majListes(); return; }
   forcer = false;
   const vue = VUES[S.tab];
   main.innerHTML = vue ? vue.html() : '';
@@ -381,6 +381,7 @@ function cuveStock() {
 }
 
 /* ---------- Production ---------- */
+const CAUSES = ['Panne mécanique', 'Panne électrique', "Manque d'argile", 'Coupure de courant', 'Entretien', 'Réglage', 'Autre'];
 const PTABS = [['faconnage', 'Façonnage'], ['sechage', 'Séchage'], ['cuisson', 'Four'], ['energie', 'Énergie'], ['arrets', 'Arrêts'], ['argile', 'Argile'], ['stock', 'Stock']];
 function equipeDuMoment() {
   const n = new Date(), m = n.getHours() * 60 + n.getMinutes(), mn = t => { if (!t) return null; const [h, mi] = t.split(':').map(Number); return h * 60 + mi; };
@@ -403,7 +404,7 @@ VUES.production = {
       sechage: `${champDate}${champEq}<label>Mouvement<select name="mouvement"><option value="entree">Entrée au séchoir</option><option value="sortie">Sortie du séchoir</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label class="full">Remarque<input name="remarque"></label>`,
       cuisson: `${champDate}${champEq}<label>Four<select name="four_id">${opts(actifs('fours'), f => f.id, f => f.nom, null)}</select></label><label>Mouvement<select name="mouvement"><option value="enfournement">Enfournement</option><option value="defournement">Défournement</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label>Casse<input name="casse" type="number" min="0" step="1" inputmode="numeric" value="0"></label><label>Température (°C)<input name="temperature" type="number" step="1" inputmode="numeric"></label><label class="full">Remarque<input name="remarque"></label>`,
       energie: `${champDate}${champEq}<label>Combustible<select name="combustible"><option value="coke">Coke (four)</option><option value="grignon">Grignon (chaudière séchoir)</option></select></label><label>Mouvement<select name="mouvement"><option value="consommation">Consommation</option><option value="reception">Réception (livraison)</option></select></label><label>Quantité (kg)<input name="quantite_kg" type="number" min="0" step="1" inputmode="numeric" required></label><label class="recOnly" hidden>Prix (DH / tonne)<input name="prix_tonne" type="number" min="0" step="0.01" inputmode="decimal"></label><label class="recOnly" hidden>Fournisseur<input name="fournisseur"></label><label class="recOnly" hidden>N° bon<input name="bon"></label><label class="full">Remarque<input name="remarque"></label>`,
-      arrets: `${champDate}${champEq}<label>Machine<select name="machine_id" required><option value="">— Choisir —</option>${[...new Set(actifs('machines').map(m => m.etape || 'Autre'))].map(e => `<optgroup label="${esc(e)}">${actifs('machines').filter(m => (m.etape || 'Autre') === e).map(m => `<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Début<input name="debut" type="time" required></label><label>Fin<input name="fin" type="time"></label><label>Cause<select name="cause"><option>Panne mécanique</option><option>Panne électrique</option><option>Manque d'argile</option><option>Coupure de courant</option><option>Entretien</option><option>Réglage</option><option>Autre</option></select></label><label class="full">Description<input name="description"></label>`,
+      arrets: `${champDate}${champEq}<label>Machine<select name="machine_id" required><option value="">— Choisir —</option>${[...new Set(actifs('machines').map(m => m.etape || 'Autre'))].map(e => `<optgroup label="${esc(e)}">${actifs('machines').filter(m => (m.etape || 'Autre') === e).map(m => `<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</optgroup>`).join('')}</select></label><label>Début<input name="debut" type="time" required></label><label>Fin<input name="fin" type="time"></label><label>Cause<select name="cause">${CAUSES.map(c => `<option>${esc(c)}</option>`).join('')}</select></label><label class="full">Quelle panne ?<input name="panne" maxlength="80" placeholder="Ex : courroie cassée"></label><div class="full aide" id="pH"></div><label class="full">Description<input name="description"></label>`,
       argile: `${champDate}${champEq}<label>Carrière<input name="carriere" list="carL"></label><label>Camion<select name="vehicule_id">${opts(actifs('vehicules').filter(v => ['camion', 'tracteur'].includes(v.type)), v => v.id, v => v.matricule, '— Aucun / inconnu —')}</select></label><label>Voyages<input name="voyages" type="number" min="0" step="1" inputmode="numeric"></label><label>Tonnes<input name="tonnes" type="number" min="0" step="0.1" inputmode="decimal"></label><label class="full">Remarque<input name="remarque"></label><datalist id="carL">${[...new Set(rows('prod_argile').map(r => r.carriere).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>`,
       stock: `${champDate}<label>Mouvement<select name="mouvement"><option value="sortie">Sortie (vente / livraison)</option><option value="casse">Casse au stock</option><option value="inventaire">Inventaire (quantité comptée)</option></select></label>${champProd}<label>Quantité<input name="quantite" type="number" min="0" step="1" inputmode="numeric" required></label><label class="full">Motif<input name="motif"></label>`
     };
@@ -420,6 +421,7 @@ VUES.production = {
     const f = $('#pF'); if (!f) return;
     if (f.equipe_id) f.equipe_id.value = S.profil.equipe_id || equipeDuMoment() || '';
     if (f.debut && !f.debut.value) f.debut.value = pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
+    if (S.prodTab === 'arrets') brancherPanne(f, $('#pH'));
     const rec = () => $$('#pF .recOnly').forEach(x => x.hidden = f.mouvement?.value !== 'reception');
     if (S.prodTab === 'energie') { f.mouvement.onchange = rec; rec(); }
     f.onsubmit = async e => {
@@ -434,7 +436,7 @@ VUES.production = {
       if (k === 'arrets') {
         const d = v('date'), deb = new Date(d + 'T' + v('debut')), fin = v('fin') ? new Date(d + 'T' + v('fin')) : null;
         if (fin && fin < deb) fin.setDate(fin.getDate() + 1); // arrêt qui passe minuit
-        Object.assign(row, {machine_id: v('machine_id'), debut: deb.toISOString(), fin: fin ? fin.toISOString() : null, cause: v('cause'), description: v('description')});
+        Object.assign(row, {machine_id: v('machine_id'), debut: deb.toISOString(), fin: fin ? fin.toISOString() : null, cause: v('cause'), panne: /^Panne/.test(v('cause')) ? v('panne') : null, description: v('description'), pieces: []});
       }
       if (k === 'argile') Object.assign(row, {carriere: v('carriere'), vehicule_id: v('vehicule_id') || null, voyages: num(v('voyages')), tonnes: num(v('tonnes')), remarque: v('remarque')});
       if (k === 'stock') Object.assign(row, {mouvement: v('mouvement'), produit_id: v('produit_id'), quantite: num(v('quantite')), motif: v('motif')});
@@ -445,6 +447,7 @@ VUES.production = {
       if ('quantite' in row && (row.quantite == null || row.quantite < 0)) return say('#pMsg', 'Indique la quantité.');
       if ('quantite_kg' in row && (row.quantite_kg == null || row.quantite_kg < 0)) return say('#pMsg', 'Indique la quantité en kg.');
       if (k === 'arrets' && !row.machine_id) return say('#pMsg', 'Choisis la machine.');
+      if (k === 'arrets' && /^Panne/.test(row.cause) && !row.panne) return say('#pMsg', 'Écris quelle panne.');
       if ('casse' in row && row.quantite != null && row.casse > row.quantite && k !== 'faconnage') return say('#pMsg', 'La casse ne peut pas dépasser la quantité.');
       if (k === 'sechage' && row.mouvement === 'sortie') { const ec = enCours().sech[row.produit_id] || 0; if (row.quantite + row.casse > ec && !confirm(`Le séchoir ne contient que ${fmt(ec)} ${produitNom(row.produit_id)} d'après les saisies. Enregistrer quand même ?`)) return; }
       if (k === 'cuisson' && row.mouvement === 'defournement') { const ec = enCours().four[row.produit_id] || 0; if (row.quantite > ec && !confirm(`Le four ne contient que ${fmt(ec)} ${produitNom(row.produit_id)} d'après les saisies. Enregistrer quand même ?`)) return; }
@@ -453,7 +456,7 @@ VUES.production = {
       S.prodDate = row.date;
       const keep = {date: f.date.value, equipe_id: f.equipe_id?.value, mouvement: f.mouvement?.value, four_id: f.four_id?.value, combustible: f.combustible?.value, machine_id: f.machine_id?.value};
       render(true);
-      requestAnimationFrame(() => { const g = $('#pF'); if (!g) return; for (const [n, val] of Object.entries(keep)) if (g[n] && val != null) g[n].value = val; if (S.prodTab === 'energie') g.mouvement.dispatchEvent(new Event('change')); say('#pMsg', 'Enregistré.' + (navigator.onLine ? '' : ' Gardé sur ce téléphone, envoi dès le retour d’internet.'), 1); });
+      requestAnimationFrame(() => { const g = $('#pF'); if (!g) return; for (const [n, val] of Object.entries(keep)) if (g[n] && val != null) g[n].value = val; if (S.prodTab === 'energie') g.mouvement.dispatchEvent(new Event('change')); if (S.prodTab === 'arrets') g.machine_id.dispatchEvent(new Event('change')); say('#pMsg', 'Enregistré.' + (navigator.onLine ? '' : ' Gardé sur ce téléphone, envoi dès le retour d’internet.'), 1); });
     };
   },
   listes() {
@@ -467,7 +470,7 @@ VUES.production = {
     if (k === 'sechage') { H = '<th>Équipe</th><th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th class="n">Casse</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.mouvement === 'entree' ? 'Entrée' : 'Sortie'}</td><td>${esc(produitNom(r.produit_id))}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
     if (k === 'cuisson') { H = '<th>Équipe</th><th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th class="n">Casse</th><th class="n">°C</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.mouvement === 'enfournement' ? 'Enfournement' : 'Défournement'}</td><td>${esc(produitNom(r.produit_id))}</td><td class="n">${fmt(r.quantite)}</td><td class="n">${fmt(r.casse)}</td><td class="n">${fmt(r.temperature)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
     if (k === 'energie') { H = '<th>Équipe</th><th>Combustible</th><th>Mouvement</th><th class="n">kg</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${r.combustible === 'coke' ? 'Coke' : 'Grignon'}</td><td>${r.mouvement === 'reception' ? 'Réception' : 'Consommation'}</td><td class="n">${fmt(r.quantite_kg)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
-    if (k === 'arrets') { H = '<th>Machine</th><th>Début</th><th>Fin</th><th class="n">Durée</th><th>Cause</th><th></th>'; B = L.map(r => `<tr><td><b>${esc(nomDe('machines', r.machine_id))}</b>${att(r)}<br><small style="color:var(--mut)">${eq(r)}</small></td><td>${hm(r.debut)}</td><td>${r.fin ? hm(r.fin) : '<span class="tag r">en cours</span>'}</td><td class="n">${r.fin ? duree((new Date(r.fin) - new Date(r.debut)) / 60000) : '—'}</td><td>${esc(r.cause)}${r.description ? ' · ' + esc(r.description) : ''}</td><td>${!r.fin && peutEcrire(t) ? `<button class="btn mini" type="button" data-finarret="${esc(r.id)}">Terminé</button> ` : ''}${btnSuppr(t, r)}</td></tr>`).join(''); }
+    if (k === 'arrets') { H = '<th>Machine</th><th>Début</th><th>Fin</th><th class="n">Durée</th><th>Cause</th><th></th>'; B = L.map(r => `<tr><td><b>${esc(nomDe('machines', r.machine_id))}</b>${att(r)}<br><small style="color:var(--mut)">${eq(r)}</small></td><td>${hm(r.debut)}</td><td>${r.fin ? hm(r.fin) : '<span class="tag r">en cours</span>'}</td><td class="n">${r.fin ? duree((new Date(r.fin) - new Date(r.debut)) / 60000) : '—'}</td><td>${esc(r.cause)}${r.panne ? ' : <b>' + esc(r.panne) + '</b>' : ''}${r.description ? ' · ' + esc(r.description) : ''}</td><td>${peutModifArret(r) ? `<button class="${r.fin ? 'btn2' : 'btn'} mini" type="button" data-arret="${esc(r.id)}">${r.fin ? 'Compléter' : 'Terminer'}</button> ` : ''}${btnSuppr(t, r)}</td></tr>`).join(''); }
     if (k === 'argile') { H = '<th>Équipe</th><th>Carrière</th><th>Camion</th><th class="n">Voyages</th><th class="n">Tonnes</th><th></th>'; B = L.map(r => `<tr><td>${eq(r)}${att(r)}</td><td>${esc(r.carriere)}</td><td>${esc(nomDe('vehicules', r.vehicule_id, 'matricule'))}</td><td class="n">${fmt(r.voyages)}</td><td class="n">${fmt(r.tonnes, 1)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
     if (k === 'stock') { H = '<th>Mouvement</th><th>Produit</th><th class="n">Quantité</th><th>Motif</th><th></th>'; B = L.map(r => `<tr><td>${{sortie: 'Sortie', casse: 'Casse', inventaire: 'Inventaire'}[r.mouvement]}${att(r)}</td><td>${esc(produitNom(r.produit_id))}</td><td class="n">${fmt(r.quantite)}</td><td>${esc(r.motif)}</td><td>${btnSuppr(t, r)}</td></tr>`).join(''); }
     el.innerHTML = `<table class="stack"><thead><tr>${H}</tr></thead><tbody>${B || `<tr><td colspan="7" class="empty">Aucune saisie le ${dmy(D)}.</td></tr>`}</tbody></table>`;
@@ -486,10 +489,6 @@ VUES.production = {
     pk.innerHTML = (K[k] || []).join('');
   }
 };
-document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-finarret]'); if (!b) return;
-  const n = new Date(); await modifier('prod_arrets', b.dataset.finarret, {fin: n.toISOString()});
-});
 
 /* ---------- Gazoil ---------- */
 const GTYPES = [['camion', 'Camion'], ['trax', 'Trax'], ['poclain', 'Poclain'], ['pickup', 'Pick-up'], ['potchar', 'Porte-char (potchar)'], ['clark', 'Clark'], ['voiture', 'Voiture'], ['engin', 'Autre engin']];
